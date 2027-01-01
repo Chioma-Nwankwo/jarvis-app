@@ -12,7 +12,7 @@ const LINES = {
   memory: s => s.list('facts').length ? many(s.list('facts').length, 'memory', 'memories') : 'Nothing saved yet',
   jobs: s => s.list('jobs').length ? many(s.list('jobs').length, 'job') + ' saved' : s.setting('field') || 'Any field',
   trading: s => { const l = s.list('strategies'), on = l.filter(x => x.from && !x.to).length; return on ? `${on} practising now` : l.length ? many(l.length, 'idea') : 'Fake money only'; },
-  review: s => s.list('reviews').length ? many(s.list('reviews').length, 'trade') + ' reviewed' : 'Nothing reviewed yet',
+  review: s => s.list('reviews').some(r => r.verdict || r.note) ? many(s.list('reviews').filter(r => r.verdict || r.note).length, 'trade') + ' reviewed' : 'Nothing reviewed yet',
   documents: s => s.list('documents').length ? many(s.list('documents').length, 'document') : 'No documents yet',
   research: s => s.list('topics').length ? many(s.list('topics').length, 'topic') : 'No topics yet',
   skillmap: s => { const l = s.list('abilities'); return l.length ? `${l.filter(x => x.level === 'have').length} of ${l.length} learned` : 'Not started'; },

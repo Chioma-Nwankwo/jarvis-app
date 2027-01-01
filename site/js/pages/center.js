@@ -10,9 +10,11 @@ import { section } from '../sections.js';
 import { greeting, numbers, spark, month, todos } from '../today.js';
 import { tour } from './tour.js';
 import { jump } from '../jump.js';
+import { today, done } from './daily.js';
+import { handsSwitch } from '../hands.js';
 
 const SAYS = { idle: 'Idle', listen: 'Listening', think: 'Thinking', speak: 'Speaking' };
-export default function center({ store, body, go }) {
+export default function center({ store, body, go, redraw }) {
   let over = false, ctl = null, mic = null; const on = ready(store);
   // ---------- top: who answers, and the clock ----------
   const hm = h('b'), sec = h('span'), date = h('p'), tick = () => { const d = new Date(), t = d.toLocaleTimeString('en-GB'); hm.textContent = t.slice(0, 5); sec.textContent = t.slice(5); date.textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }); }; tick(); const clock = setInterval(tick, 1000);
@@ -59,11 +61,11 @@ export default function center({ store, body, go }) {
   drawVitals(); face();
   body.append(cloud(() => { const s = activeService(store); return { form: s ? formOf(s) : 1 }; }),
     h('header.top', null, h('div.mark', null, h('h1', null, 'JARVIS'), h('span', null, 'Command center'), h('a', { href: '#/map' }, 'Map'), h('a', { href: '#/home' }, 'Panels'), h('a', { href: '#/settings' }, 'Settings')), brain, h('div.clock', null, h('p', null, hm, sec), date)),
-    h('div.col', null, h('section.card', null, title('Your numbers'), vitals), todo.box),
+    h('div.col', null, h('section.card', null, title('Your numbers'), vitals), todo.box, ...[done(store, redraw)].filter(Boolean)),
     h('div.mid', null, h('div.who', null, name, step), caption),
-    h('div.col', null, !store.setting('tour') && h('div.card', { 'data-tour': '' }, h('p', null, 'New here? See what each part does.'), btn('Take the short tour', () => tour(store))),
+    h('div.col', null, today(store), !store.setting('tour') && h('div.card', { 'data-tour': '' }, h('p', null, 'New here? See what each part does.'), btn('Take the short tour', () => tour(store))),
       h('section.card', null, title('Start here'), h('div.tiles', null, tile('chat', 'Ask anything, and keep the whole conversation.'), tile('council', 'One AI answers a hard question and others check it.'), tile('speaking', 'Talk for a minute and get a score with tips.'), tile('interviews', 'Real questions for your job, scored out of 10.')), h('a.small', { href: '#/menu' }, 'See everything Jarvis does')),
-      h('section.card', null, title('Voice', state), wave, h('div.row', null, talk, stop, canSpeak() && h('label.switch', null, h('input', { type: 'checkbox', checked: store.setting('readAloud'), onchange: e => { store.set('readAloud', e.target.checked); e.target.checked ? unlockVoice() : quiet(); } }), h('span', null, 'Read aloud'))), h('form.row', { onsubmit: e => { e.preventDefault(); run(ask.value.trim()); } }, ask, h('button.btn', { type: 'submit' }, 'Send'))),
+      h('section.card', null, title('Voice', state), wave, h('div.row', null, talk, stop, canSpeak() && h('label.switch', null, h('input', { type: 'checkbox', checked: store.setting('readAloud'), onchange: e => { store.set('readAloud', e.target.checked); e.target.checked ? unlockVoice() : quiet(); } }), h('span', null, 'Read aloud'))), handsSwitch(), h('form.row', { onsubmit: e => { e.preventDefault(); run(ask.value.trim()); } }, ask, h('button.btn', { type: 'submit' }, 'Send'))),
       month(numbers(store).days)));
   requestAnimationFrame(draw);
   return () => { over = true; clearInterval(clock); ctl?.abort(); };

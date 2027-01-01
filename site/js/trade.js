@@ -4,6 +4,12 @@ import { push, vwap, levels, settled, delta, DAY } from './flow.js';
 export const COINS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP'];
 export const FRAMES = { '1h': { name: '1 hour', ms: 36e5, test: 5000 }, '15m': { name: '15 minutes', ms: 9e5, test: 5000 }, '5m': { name: '5 minutes', ms: 3e5, test: 8000 }, '4h': { name: '4 hours', ms: 144e5, test: 4000 }, '1d': { name: '1 day', ms: 864e5, test: 1500 } };
 export const START = 1000, FEE = .001, SLIP = .0002;
+/** What a trade costs, each way: a fee, and a slightly worse price. The spread is Capital.com's own Bitcoin example, $50 on $90,000, half paid going in and half coming out. */
+export const COSTS = {
+  exchange: { name: 'Exchange fee, like Binance', fee: FEE, slip: SLIP, words: 'an exchange takes 0.1% when you get in and again when you get out, and the price is usually a little worse (0.02%)' },
+  spread: { name: 'Spread, like Capital.com', fee: 0, slip: 25 / 90_000, words: 'the broker charges no fee, but you buy a little above the price and sell a little below it: about 0.06% for a whole trade, going by Capital.com\'s own Bitcoin example. Real spreads move, and keeping a trade overnight can cost more' },
+  none: { name: 'No costs, to compare', fee: 0, slip: 0, words: 'nothing is taken off. Real trades always cost something, so use this only to compare' },
+};
 // [words, [first number: default, lowest, highest], [second number]]. Some rules need no number.
 // Order flow. "The day" starts at 00:00 UTC, and its levels are taken as they stood before the candle, so the candle can't move its own level.
 const FLOW_RULES = {
@@ -69,10 +75,11 @@ function tester(c, r) {
 export const warmUp = s => Math.max(...[...s.when, ...(s.exit ? [s.exit] : [])].map(r => DAILY.has(r.type) ? DAY / FRAMES[s.frame].ms : /^rsi/.test(r.type) ? 100 : Math.max(r.a, r.b ?? 0))) + 1;
 
 /** Runs the rules over closed candles [{t,o,h,l,c}], oldest first. Trades start at candle `from` (a time) or after the warm-up. */
-export function run(c, s, { from = 0 } = {}) {
+export function run(c, s, { from = 0, costs = 'exchange' } = {}) {
+  const { fee: FEE, slip: SLIP } = COSTS[costs];
   const tests = s.when.map(r => tester(c, r)), leave = s.exit ? tester(c, s.exit) : () => false, k = s.side === 'long' ? 1 : -1, trades = [], curve = []; let cash = START, pos = null, fees = 0, first = -1;
   const close = (i, price, why) => {
-    const px = price * (1 - k * SLIP), fee = pos.size * px * FEE, pnl = k * (px - pos.entry) * pos.size - pos.fee - fee; cash += pnl; fees += pos.fee + fee;
+    const px = price * (1 - k * SLIP), fee = pos.size * px * FEE, lost = pos.size * (px + pos.entry) * SLIP, pnl = k * (px - pos.entry) * pos.size - pos.fee - fee; cash += pnl; fees += pos.fee + fee + lost;
     trades.push({ side: s.side, in: pos.t, out: c[i].t, entry: pos.entry, exit: px, stop: pos.stop, target: pos.target, pnl, why }); pos = null;
   };
   for (let i = warmUp(s); i < c.length; i++) {

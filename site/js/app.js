@@ -3,13 +3,12 @@ import { createStore, SYNCED } from './store.js';
 import { SECTIONS, section } from './sections.js';
 import { h, toast } from './ui.js';
 import { icon } from './icons.js';
-import { quiet, stopListening } from './voice.js';
+import { quiet, stopListening, canListen, useVoice } from './voice.js';
 import { orbMode } from './orb.js';
 import { cloud, formOf } from './cloud.js';
 import { stars } from './stars.js';
 import { jump } from './jump.js';
 import { ORDER, SERVICES, activeService, blocked } from './ai.js';
-import { canListen } from './voice.js';
 import center from './pages/center.js';
 import home from './pages/home.js';
 import chat, { pass } from './pages/chat.js';
@@ -32,6 +31,8 @@ import settings from './pages/settings.js';
 import setup from './pages/setup.js';
 import menu from './pages/menu.js';
 import soon from './pages/soon.js';
+import { setup as setupHands } from './hands.js';
+import { runDue } from './schedule.js';
 
 const store = createStore(), sync = createSync(store), PAGES = { center, home, chat, council, speaking, interviews, jobs, skillmap, skills, documents, research, trading, review, insights, map, memory, control, settings, menu, privacy }, FULL = ['center', 'map'];
 const app = document.getElementById('app'), TABS = [['home', 'Home'], ['chat', 'Chat'], ['council', 'Council'], ['speaking', 'Practise'], ['menu', 'Menu']];
@@ -76,6 +77,10 @@ function go(key) { const to = '#/' + key; if (location.hash === to) show(); else
 addEventListener('hashchange', show); wide.addEventListener('change', () => { if (['home', 'center'].includes(app.dataset.page)) show(); });
 document.getElementById('skip').addEventListener('click', e => { e.preventDefault(); main.focus(); });
 show();
+useVoice(store.setting('voice')); setupHands(store, go);
+// Tasks on a timetable. Only one open tab does them.
+const clockwork = () => { if (document.hidden || !store.setting('setup') || !navigator.onLine) return; const work = () => runDue(store, { onDone: r => { if (!r) return; toast(r.problem ? `${r.name} could not be done. See the Dashboard.` : `Done for you: ${r.name}. It is on the Dashboard.`); if (['home', 'center'].includes(app.dataset.page) && !document.activeElement?.matches('input,textarea')) show(); } }); navigator.locks ? navigator.locks.request('jarvis-timetable', { ifAvailable: true }, l => l && work()).catch(() => {}) : work(); };
+setTimeout(clockwork, 3000); setInterval(clockwork, 30_000);
 // Keep the account up to date: now, when the app comes back to the front, and just before it goes away.
 if (store.account) { let news = false; const stop = store.onChange(n => { news ||= SYNCED.includes(n); }); sync.now().then(() => { stop(); if (news && ['home', 'map', 'center', 'setup'].includes(app.dataset.page) && !document.activeElement?.matches('input,textarea')) show(); }); }
 document.addEventListener('visibilitychange', () => { if (store.account) sync.now(); }); addEventListener('online', () => { if (store.account) sync.now(); });

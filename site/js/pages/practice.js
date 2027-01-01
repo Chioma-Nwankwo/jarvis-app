@@ -1,7 +1,7 @@
 import { h, card, btn, speakBox, ring, bars, when, offerKey, iconBtn } from '../ui.js';
 import { ready, askMine, looksLikeKey } from '../ai.js';
 import { countryName } from '../countries.js';
-import { DRILLS, ABOUT_YOU, LABEL, choose, gradeDrill, gradeInterview, writeQuestions } from '../coach.js';
+import { DRILLS, ABOUT_YOU, LABEL, byTopic, choose, gradeDrill, gradeInterview, writeQuestions } from '../coach.js';
 import { speak, canSpeak } from '../voice.js';
 import { SPEAKING, INTERVIEW } from '../store.js';
 
@@ -16,8 +16,9 @@ function practice({ store, body, redraw }, kind) {
     r.tips?.length ? [h('h3', null, r.tips.length > 1 ? 'Two tips' : 'One tip'), h('ol', null, r.tips.map(t => h('li', null, t)))] : null, r.tip && [h('h3', null, 'One tip'), h('p', null, r.tip)],
     r.missed?.length ? [h('h3', null, 'What you missed'), h('ul', null, r.missed.map(m => h('li', null, m)))] : null,
     r.model && h('details', null, h('summary', null, 'See a strong answer'), h('p', null, r.model), canSpeak() && btn('Read it aloud', () => speak(r.model))), h('p.small', null, 'An AI gave this score. Use it as a guide, not a fact.'));
+  const topics = l => { const t = byTopic(l); return t.length > 0 && h('div', null, h('h3', null, 'Your score by topic'), h('p.small', null, 'Weakest first. Jarvis asks you more about these.'), h('div.topics', null, bars(t.slice(0, 12).map(x => [`${x.topic} (${x.n})`, x.score])))); };
   const drawPast = () => {
-    const l = store.list(coll); past.replaceChildren(...(l.length ? [card(h('h2', null, 'Your progress'), h('p', null, `${l.length} ${l.length === 1 ? 'answer' : 'answers'} so far. Average of your last 5: `, h('b.key', null, String(Math.round(l.slice(-5).reduce((a, x) => a + x.overall, 0) / Math.min(5, l.length) * 10) / 10)), ' out of 10.'),
+    const l = store.list(coll); past.replaceChildren(...(l.length ? [card(h('h2', null, 'Your progress'), h('p', null, `${l.length} ${l.length === 1 ? 'answer' : 'answers'} so far. Average of your last 5: `, h('b.key', null, String(Math.round(l.slice(-5).reduce((a, x) => a + x.overall, 0) / Math.min(5, l.length) * 10) / 10)), ' out of 10.'), topics(l),
       l.slice(-20).reverse().map(r => h('details', null, h('summary', null, h('b.key', null, String(r.overall)), ` ${r.prompt}`), h('p.small', null, when(r.at)), h('p', null, r.transcript), show(r), iconBtn('trash', 'Delete this answer', () => { store.remove(coll, r.id); drawPast(); }))))] : []));
   };
   const problem = (e, again) => { if (e.kind === 'stopped') return; result.replaceChildren(h('div.msg.problem', null, h('p', null, e.kind ? e.message : 'Something went wrong in Jarvis. Try again.'), h('div.row', null, btn('Try again', again), h('a.btn', { href: '#/settings/ai' }, 'AI settings')))); };

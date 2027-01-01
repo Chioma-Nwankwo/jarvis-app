@@ -1,10 +1,13 @@
 // Every outside address Jarvis may talk to, apart from the AI services in ai.js. The Content-Security-Policy lists the same ones.
 export const PLACES = {
   jobs: '/api/jobs',                                       // our own small function: some job sites only answer servers
+  calendar: '/api/calendar', trending: '/api/trending',    // the same, for Google Calendar and GitHub
   prices: 'https://data-api.binance.vision',               // public prices, no key: developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only
   news: 'https://api.gdeltproject.org',
   papers: 'https://api.crossref.org',
   tech: 'https://hn.algolia.com',
+  weather: 'https://api.open-meteo.com', towns: 'https://geocoding-api.open-meteo.com',
+  youtube: 'https://www.googleapis.com',                   // only with the person's own YouTube key
   sync: 'https://aesckpdgpxlfsmxbwmff.supabase.co',
 };
 // Made to be public. It only says which project to talk to: the database's own rules decide who can read what.

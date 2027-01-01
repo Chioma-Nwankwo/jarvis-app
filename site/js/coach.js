@@ -25,6 +25,8 @@ export const ABOUT_YOU = [
 ];
 
 /** Picks a question: never one of the last few, and topics never tried or scored low come up more often. */
+/** Average score for each topic, the weakest first. Interview questions carry a topic. */
+export function byTopic(list) { const m = new Map(); for (const x of list) if (x.topic) (m.get(x.topic) ?? m.set(x.topic, []).get(x.topic)).push(x.overall); return [...m].map(([topic, l]) => ({ topic, n: l.length, score: Math.round(l.reduce((a, v) => a + v, 0) / l.length * 10) / 10 })).sort((a, b) => a.score - b.score); }
 export function choose(pool, past, rnd = Math.random) {
   const recent = new Set(past.slice(-5).map(x => x.prompt)), fresh = pool.filter(x => !recent.has(x.prompt)), from = fresh.length ? fresh : pool;
   const weight = x => { const s = past.filter(p => p.topic === x.topic); return s.length ? Math.max(.5, 11 - s.reduce((a, p) => a + p.overall, 0) / s.length) / 3 : 3.5; };

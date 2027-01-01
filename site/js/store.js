@@ -2,10 +2,10 @@
 // onChange and the `updated` stamps, without touching a panel.
 // Synced collections hold records {id, updated, ...}. A deleted record leaves {id, updated, deleted} behind, with none of its
 // text, so that a deletion can reach another device. Local collections (chat, past councils, documents, test results, daily counts and so on) stay on this device.
-// AI keys are kept apart: they are not a collection, so exporting, importing and syncing cannot reach them.
-import { cleanStrategy, COINS, FRAMES } from './trade.js';
+// AI keys, a YouTube key and a calendar's secret address are kept apart: they are not a collection, so exporting, importing and syncing cannot reach them.
+import { cleanStrategy, COINS, FRAMES, COSTS } from './trade.js';
 const PREFIX = 'jarvis.app.', KEYS = PREFIX + 'keys', ACCOUNT = PREFIX + 'account', SYNC = PREFIX + 'sync';
-const LIMIT = { settings: 50, facts: 500, todos: 500, drills: 300, interviews: 300, chat: 40, councils: 10, questions: 60, models: 3, jobs: 200, strategies: 30, reviews: 300, abilities: 200, skills: 50, topics: 40, documents: 20, tests: 60, usage: 400 };
+const LIMIT = { settings: 50, facts: 500, todos: 500, drills: 300, interviews: 300, chat: 40, councils: 10, questions: 60, models: 3, jobs: 200, strategies: 30, reviews: 600, abilities: 200, skills: 50, topics: 40, documents: 20, tests: 60, usage: 400, replay: 1, plans: 20, runs: 20, device: 5 };
 
 const text = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
 const long = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
@@ -19,10 +19,12 @@ const SETTINGS = {
   work: v => ['remote', 'hybrid', 'onsite', 'any'].includes(v) ? v : '',
   service: v => ['openrouter', 'groq', 'gemini'].includes(v) ? v : '',
   'model.openrouter': v => text(v, 120), 'model.groq': v => text(v, 120), 'model.gemini': v => text(v, 120),
-  readAloud: v => v === true, setup: v => v === true, tour: v => v === true,
+  readAloud: v => v === true, voice: v => text(v, 120), costs: v => Object.hasOwn(COSTS, v) ? v : '',
+  city: v => { const t = text(v?.name, 60); return t && num(v.lat, -90, 90) && num(v.lon, -180, 180) ? { name: t, lat: v.lat, lon: v.lon } : ''; }, setup: v => v === true, tour: v => v === true,
 };
 const web = v => { try { const u = new URL(v); return /^https?:$/.test(u.protocol) ? u.href.slice(0, 1000) : ''; } catch { return ''; } };
 const tally = v => v && Number.isInteger(v.n) && v.n >= 0 && Number.isFinite(v.pnl) ? { n: v.n, pnl: v.pnl } : null;
+const seen = v => v && num(v.push, -100, 100) && [-1, 0, 1].includes(v.cvd) && [-1, 0, 1].includes(v.vwap) && [-1, 0, 1, null].includes(v.value) ? { push: v.push, cvd: v.cvd, vwap: v.vwap, value: v.value } : null;
 const oneOf = (v, list) => list.includes(v) ? v : list[0];
 const time = v => Number.isFinite(v) && v > 0 && v < 4e12 ? v : null;
 export const JOB_STEPS = ['saved', 'applied', 'interview', 'offer', 'closed'], LEVELS = ['next', 'learning', 'have'], VERDICTS = ['', 'good', 'bad', 'unsure'];
@@ -35,7 +37,7 @@ const CLEAN = {
   interviews: r => { const s = scores(r.scores, INTERVIEW); return s && num(r.overall, 1, 10) ? { at: stamp(r.at), field: text(r.field, 80), topic: text(r.topic, 80), kind: r.kind === 'job' ? 'job' : 'you', prompt: text(r.prompt, 600), transcript: long(r.transcript, 8000), scores: s, overall: r.overall, missed: texts(r.missed, 3, 200), tip: text(r.tip, 400), model: long(r.model, 2000) } : null; },
   jobs: r => { const t = text(r.title, 200), l = web(r.link); return t && l ? { title: t, company: text(r.company, 120), place: text(r.place, 160), way: text(r.way, 20), link: l, source: text(r.source, 40), posted: time(r.posted), step: oneOf(r.step, JOB_STEPS), note: text(r.note, 500), at: stamp(r.at) } : null; },
   strategies: r => { const s = cleanStrategy(r), name = text(r.name, 60); return s && name ? { ...s, name, at: stamp(r.at), from: time(r.from), to: time(r.to), last: tally(r.last), was: (Array.isArray(r.was) ? r.was : []).slice(0, 8).map(w => tally(w) && { ...tally(w), words: text(w.words, 900) }).filter(Boolean) } : null; },
-  reviews: r => { const t = r.trade, n = k => Number.isFinite(t?.[k]); return t && ['in', 'out', 'entry', 'exit', 'stop', 'target', 'pnl'].every(n) ? { name: text(r.name, 60), coin: oneOf(r.coin, COINS), frame: oneOf(r.frame, Object.keys(FRAMES)), trade: { side: t.side === 'short' ? 'short' : 'long', in: t.in, out: t.out, entry: t.entry, exit: t.exit, stop: t.stop, target: t.target, pnl: t.pnl, why: text(t.why, 20) }, verdict: oneOf(r.verdict, VERDICTS), note: text(r.note, 1000), at: stamp(r.at) } : null; },
+  reviews: r => { const t = r.trade, n = k => Number.isFinite(t?.[k]); return t && ['in', 'out', 'entry', 'exit', 'stop', 'target', 'pnl'].every(n) ? { name: text(r.name, 60), coin: oneOf(r.coin, COINS), frame: oneOf(r.frame, Object.keys(FRAMES)), trade: { side: t.side === 'short' ? 'short' : 'long', in: t.in, out: t.out, entry: t.entry, exit: t.exit, stop: t.stop, target: t.target, pnl: t.pnl, why: text(t.why, 20), ...(seen(t.saw) && { saw: seen(t.saw) }) }, verdict: oneOf(r.verdict, VERDICTS), note: text(r.note, 1000), at: stamp(r.at) } : null; },
   abilities: r => { const t = text(r.name, 80); return t ? { name: t, group: text(r.group, 60) || 'Other', why: text(r.why, 200), level: oneOf(r.level, LEVELS), at: stamp(r.at) } : null; },
   skills: r => { const t = text(r.name, 60), p = long(r.prompt, 3000); return t && p ? { name: t, prompt: p, at: stamp(r.at) } : null; },
   topics: r => { const t = text(r.name, 100); return t ? { name: t, at: stamp(r.at) } : null; },

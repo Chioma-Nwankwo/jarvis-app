@@ -1,5 +1,6 @@
 // What chat tells the model about the person, and the commands Jarvis handles itself without any AI.
 import { countryName } from './countries.js';
+import { briefing, isBriefing } from './briefing.js';
 import { askMine, looksLikeKey, modelName, SERVICES } from './ai.js';
 
 const WORK = { remote: 'remote work', hybrid: 'hybrid work', onsite: 'on-site work', any: 'any way of working' };
@@ -48,7 +49,8 @@ export function local(store, text) {
   if (!/looks like an AI key/.test(said)) { store.put('chat', { role: 'user', content: text, local: true }); store.put('chat', a); } return a;
 }
 /** Asks the model with the conversation so far, and saves both sides. */
-export async function reply(store, text, { signal, onText }) {
+export async function reply(store, text, { signal, onText } = {}) {
+  if (isBriefing(text)) { const a = { role: 'assistant', content: (await briefing(store, { signal })).join('\n\n'), by: 'Jarvis, no AI used', local: true }; store.put('chat', { role: 'user', content: text, local: true }); store.put('chat', a); return a; }
   // Commands handled here are left out: the model doesn't need them, and the memory itself is already in its instructions.
   const mine = { role: 'user', content: text }, history = [...store.list('chat').filter(m => !m.local), mine];
   const r = await askMine(store, { system: systemPrompt(store), messages: recent(history), signal, onText });

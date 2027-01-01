@@ -5,6 +5,8 @@ import { ready, activeService } from '../ai.js';
 import { greeting, numbers, spark, month, todos } from '../today.js';
 import { tour } from './tour.js';
 import { pass } from './chat.js';
+import { today, done } from './daily.js';
+import { handsSwitch } from '../hands.js';
 
 const GOAL = 5;
 function goalRing(share) {
@@ -13,12 +15,13 @@ function goalRing(share) {
   return h('div.ring.goal', null, s, h('p', null, h('b', null, Math.round(share * 100) + '%'), h('span', null, 'of the weekly goal')));
 }
 /** The Dashboard. On a phone it is also the first screen, so it starts with the cloud and a box to ask in. */
-export default function home({ store, body, go }) {
+export default function home({ store, body, go, redraw }) {
   const ask = h('input', { 'aria-label': 'Ask Jarvis', placeholder: 'Ask Jarvis anything', enterkeyhint: 'send', autocomplete: 'off', maxlength: 4000 }), service = activeService(store);
   const send = t => { if (!t.trim()) return ask.focus(); pass(t.trim()); go('chat'); };
   body.append(h('div.hero', null, h('div.stage', null, cloud(() => ({ form: service ? formOf(service) : 1 }), { small: true })), h('div.hi', null, h('h1', null, greeting(store)), h('p', null, `${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}. Your day at a glance.`)),
     h('form.ask', { onsubmit: e => { e.preventDefault(); send(ask.value); } }, ask, h('button.round', { type: 'submit', 'aria-label': 'Ask' }, icon('send'))),
-    h('div.chips', null, ['Help me plan my day', store.setting('field') ? `What should I learn next in ${store.setting('field')}?` : 'Help me choose a career', 'Explain compound interest simply'].map(t => h('button.chip', { type: 'button', onclick: () => send(t) }, t)))));
+    h('div.chips', null, ['Help me plan my day', store.setting('field') ? `What should I learn next in ${store.setting('field')}?` : 'Help me choose a career', 'Explain compound interest simply'].map(t => h('button.chip', { type: 'button', onclick: () => send(t) }, t))), h('div.center', null, handsSwitch())));
+  const made = done(store, redraw); if (made) body.append(made); body.append(today(store));
   if (!ready(store).length) body.append(offerKey('Jarvis needs a free AI key before it can answer. It takes about two minutes.'));
   if (!store.setting('tour')) body.append(h('div.banner.soft', { 'data-tour': '' }, h('p', null, 'New here? See what each part does.'), btn('Take the short tour', () => { tour(store); })));
 

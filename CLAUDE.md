@@ -1,6 +1,6 @@
 # Jarvis (public app): rules for coding sessions
 
-A static website anyone can use with their own AI key. Plain ES modules in `site/`, one server function in `api/jobs.js`: no framework, no build step, no packages to install. `README.md` says how to run it.
+A static website anyone can use with their own AI key. Plain ES modules in `site/`, three small server functions in `api/`: no framework, no build step, no packages to install. `README.md` says how to run it.
 
 ## Before and after every change
 1. `git status` first. If there are changes you didn't make, stop and ask.
@@ -22,6 +22,11 @@ A static website anyone can use with their own AI key. Plain ES modules in `site
 - `js/places.js` lists every other outside address. The Content-Security-Policy must name the same ones; a test checks.
 - `js/sync.js` keeps an account in step: pull what is new, then push what changed, newest wins. `supabase/schema.sql` is the database: change it there as a migration first. People can only read their own rows and can only write through `push`.
 - `js/trade.js` is the practice-trading engine. It acts on closed candles and enters at the next open. The tests prove it never looks ahead: keep them.
+- `js/replay.js` has the sums for trades taken by hand (`pages/replay.js`). It offers only prices up to the end of 2024, so that newer ones stay unseen for testing rules. `COSTS` in `trade.js` has the kinds of cost; the exchange fee is the default.
+- `js/hands.js` is hands-free. Words heard before the name must never be kept, shown or sent; a check in the smoke run proves it.
+- A YouTube key and a calendar's secret address are secrets like the AI keys: `store.setKey`, never a setting. `api/calendar.js` may reach only Google Calendar. YouTube's rules forbid working out new numbers from its data or keeping it.
+- `js/usnews.js` has typed-in dates for one year. Add the next year from the official pages it links to.
+- `js/schedule.js` runs tasks on a timetable, only while the app is open.
 - `js/flow.js` has the order flow sums (delta, CVD, VWAP, value area, footprint), from the buy and sell volumes in the public candles. A rule compares a candle with the day's levels from before it.
 - `js/world.js` is the 3D map. Without WebGL the page is a plain list.
 - In pages use `add()` and `fill()` from `js/ui.js`, not the browser's `append` and `replaceChildren`, which write lists and `false` out as text.

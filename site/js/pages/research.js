@@ -1,9 +1,12 @@
 // Topics the person cares about, with news, studies and tech talk found fresh each time. Every item links to where it came from.
 import { h, add, fill, card, btn, link, toast, sure, when } from '../ui.js';
+import { icon } from '../icons.js';
 import { render } from '../markdown.js';
 import { PLACES, getJson } from '../places.js';
 import { askMine, activeService, modelName } from '../ai.js';
 import { box } from '../tasks.js';
+import trending from './trending.js';
+import youtube from './youtube.js';
 const clean = t => String(t ?? '').replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, '\'').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(), web = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } }, e = encodeURIComponent;
 const day = s => { const m = String(s).match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/); return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5]) : NaN; };
 export const FROM = {
@@ -17,11 +20,13 @@ export const FROM = {
 };
 export const tidy = l => { const seen = new Set(); return l.filter(x => x.title && x.link && Number.isFinite(x.at) && !seen.has(x.title.toLowerCase()) && seen.add(x.title.toLowerCase())).slice(0, 15); };
 const cache = new Map();
-export default function research({ store, body, part, go, redraw }) {
+export default function research(ctx) {
+  const { store, body, part, go } = ctx; if (part === 'github') return trending(ctx); if (part === 'youtube') return youtube(ctx);
   const t = part && store.get('topics', part); if (t) return topic(t);
   const topicBox = h('input', { 'aria-label': 'New topic', placeholder: 'For example: solar energy in Africa', maxlength: 100, autocomplete: 'off' }), list = store.list('topics');
   add(body, card(h('form.row', { onsubmit: x => { x.preventDefault(); const name = topicBox.value.trim(); if (name.length < 3) return toast('Type at least 3 letters.'); const r = store.put('topics', { name, at: Date.now() }); r ? go('research/' + r.id) : toast('That could not be saved. This browser may be out of space.'); } }, topicBox, h('button.btn.go', { type: 'submit' }, 'Add topic')), h('p.small', null, 'Two or three words work best.')),
-    list.length ? h('ul.menu', null, list.map(x => h('li', null, h('a', { href: '#/research/' + x.id }, h('span', null, h('b', null, x.name), h('small', null, `Added ${when(x.at)}`)))))) : h('p.small', null, 'No topics yet.'));
+    list.length ? h('ul.menu', null, list.map(x => h('li', null, h('a', { href: '#/research/' + x.id }, h('span', null, h('b', null, x.name), h('small', null, `Added ${when(x.at)}`)))))) : h('p.small', null, 'No topics yet.'),
+    h('h2.sub', null, 'More to look at'), h('ul.menu', null, [['github', 'term', 'Popular new projects on GitHub', 'What people are building and starring this week.'], ['youtube', 'chart', 'YouTube niche finder', 'Small channels that already get a lot of views. Needs a free YouTube key.']].map(([k, pic, name, line]) => h('li', null, h('a', { href: '#/research/' + k }, icon(pic), h('span', null, h('b', null, name), h('small', null, line)))))));
   function topic(t) {
     const out = h('div.stackup', { 'aria-live': 'polite' }), tabs = h('div.seg', { role: 'group', 'aria-label': 'Where to look' }); let ctl = null;
     const show = async kind => {
