@@ -21,9 +21,9 @@ test('the value area holds at least 70% of the volume around the busiest price',
   assert.equal(profile([k(0, 5, 5, 5, 5)], 0, 0), null);
 });
 test('a bounce needs the level from before the candle, a dip to it and a close back above', () => {
-  const c = Array.from({ length: 101 }, (_, i) => k(i - (i > 96 ? 0 : 0), 100, 101, 99, 100.5)); const s = { coin: 'BTC', frame: '15m', side: 'long', when: [{ type: 'vwapBounce' }], exit: null, stop: 5, target: 9, risk: 1 };
-  assert.equal(warmUp(s), 97); c[98] = k(98, 100.5, 101, 99.5, 100.6); assert.equal(run(c, s).open.in, 98 * M15);
-  const above = c.map(x => ({ ...x, l: x.t >= 97 * M15 ? 100.2 : x.l, o: 100.5 })); assert.equal(run(above, s).open, null);
+  const c = Array.from({ length: 102 }, (_, i) => k(i, 100, 101, 99, 100.5)); const s = { coin: 'BTC', frame: '15m', side: 'long', when: [{ type: 'vwapBounce' }], exit: null, stop: 5, target: 9, risk: 1 };
+  assert.equal(warmUp(s), 97); assert.equal(run(c, s).open.in, 101 * M15, 'the first hour of a day is skipped');
+  const above = c.map(x => ({ ...x, l: x.t >= 96 * M15 ? 100.2 : x.l, o: 100.5 })); assert.equal(run(above, s).open, null);
 });
 test('absorption: sellers push but the candle closes high', () => {
   const s = { coin: 'BTC', frame: '15m', side: 'long', when: [{ type: 'absorbLow', a: 20 }], exit: null, stop: 5, target: 9, risk: 1 }, flat = [...Array(25)].map((_, i) => k(i, 100, 101, 99, 100));

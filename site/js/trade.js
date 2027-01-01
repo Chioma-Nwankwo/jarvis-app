@@ -1,6 +1,6 @@
 // The practice-trading engine: fake money only. Plain maths with no page and no network, so the tests can check it.
 // It decides when a candle has closed, and buys or sells at the next candle's open, so it never uses a price it could not have known.
-import { push, vwap, levels, sameDay, delta, DAY } from './flow.js';
+import { push, vwap, levels, settled, delta, DAY } from './flow.js';
 export const COINS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP'];
 export const FRAMES = { '1h': { name: '1 hour', ms: 36e5, test: 5000 }, '15m': { name: '15 minutes', ms: 9e5, test: 5000 }, '5m': { name: '5 minutes', ms: 3e5, test: 8000 }, '4h': { name: '4 hours', ms: 144e5, test: 4000 }, '1d': { name: '1 day', ms: 864e5, test: 1500 } };
 export const START = 1000, FEE = .001, SLIP = .0002;
@@ -50,10 +50,10 @@ export function rsi(c, n = 14) {
 /** A rule as a test for candle i, which looks at candle i and earlier ones only. */
 function tester(c, r) {
   const a = r.a;
-  if (r.type === 'vwapUp' || r.type === 'vwapDown') { const w = vwap(c), k = r.type === 'vwapUp' ? 1 : -1; return i => i >= 0 && w[i] !== null && k * (c[i].c - w[i]) > 0; }
+  if (r.type === 'vwapUp' || r.type === 'vwapDown') { const w = vwap(c), k = r.type === 'vwapUp' ? 1 : -1; return i => w[i] > 0 && settled(c, i) && k * (c[i].c - w[i]) > 0; }
   if (DAILY.has(r.type)) {
     const w = /^vwap/.test(r.type) ? vwap(c) : null, at = w ? i => w[i] : (l => i => l(i)?.[/^(low|under)/i.test(r.type) ? 'val' : 'vah'] ?? null)(levels(c)), up = /Bounce$|^over/.test(r.type) ? 1 : -1, touch = /Bounce$|Reject$/.test(r.type);
-    return i => { if (!sameDay(c, i)) return false; const p = at(i - 1); if (p === null || up * (c[i].c - p) <= 0) return false; return touch ? up * (c[i - 1].c - p) > 0 && up * ((up > 0 ? c[i].l : c[i].h) - p) <= 0 : up * (c[i - 1].c - p) <= 0; };
+    return i => { if (!settled(c, i)) return false; const p = at(i - 1); if (p === null || up * (c[i].c - p) <= 0) return false; return touch ? up * (c[i - 1].c - p) > 0 && up * ((up > 0 ? c[i].l : c[i].h) - p) <= 0 : up * (c[i - 1].c - p) <= 0; };
   }
   if (r.type === 'buyers' || r.type === 'sellers') { const k = r.type === 'buyers' ? 1 : -1; return i => i >= 0 && k * push(c[i]) >= a; }
   if (r.type === 'cvdUp' || r.type === 'cvdDown') { const k = r.type === 'cvdUp' ? 1 : -1, sum = [0]; for (const x of c) sum.push(sum.at(-1) + delta(x)); return i => i >= a - 1 && k * (sum[i + 1] - sum[i + 1 - a]) > 0; }

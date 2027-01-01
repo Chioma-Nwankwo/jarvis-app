@@ -27,6 +27,8 @@ export function vwap(c) {
 /** The levels as they stood when candle i closed. */
 export function levels(c) { const from = starts(c), kept = new Map(); return i => { if (i < 0 || from[i] < 0) return null; if (!kept.has(i)) kept.set(i, profile(c, from[i], i)); return kept.get(i); }; }
 export const sameDay = (c, i) => i > 0 && dayOf(c[i].t) === dayOf(c[i - 1].t);
+/** Is there enough of the day before candle i for its levels to mean anything? At least an hour, and four candles. */
+export const settled = (c, i) => sameDay(c, i) && c[i].t % DAY >= Math.max(36e5, 4 * (c[i].t - c[i - 1].t));
 /** Running total of buying minus selling (CVD), from the first candle given. */
 export const cvd = c => { let sum = 0; return c.map(k => sum += delta(k)); };
 
