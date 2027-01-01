@@ -1,7 +1,8 @@
 import { h, card, btn, offerKey, speakBox, when, iconBtn } from '../ui.js';
 import { render } from '../markdown.js';
-import { lineUp, ready, looksLikeKey, SERVICES } from '../ai.js';
+import { lineUp, looksLikeKey, SERVICES } from '../ai.js';
 import { runCouncil, DID } from '../council.js';
+import { cloud, teamForms, teamPlan, MERGED } from '../cloud.js';
 
 export default function council({ store, body }) {
   const models = lineUp(store); let ctl = null;
@@ -18,18 +19,21 @@ export default function council({ store, body }) {
   if (!models.length) { body.append(offerKey('The Council needs a free AI key.')); drawPast(); body.append(past); return; }
   if (models.length < 2) body.append(h('div.banner', null, h('p', null, `You have one model, ${models[0].name}, so there is nobody to check its answers. That is not a council. Ask it in Chat, or add another service.`), h('a.btn.go', { href: '#/settings/ai' }, 'Add another')));
   else {
-    const where = [...new Set(ready(store))].map(s => SERVICES[s].name).join(' and ');
-    body.append(card(h('form', { async onsubmit(e) {
+    const forms = teamForms(models.map(m => m.maker)), heads = models.map((m, i) => ({ name: m.name, form: forms[i] })), idle = { form: MERGED, heads: heads.slice(0, 6).map(x => ({ form: x.form, on: 0 })) }; let plan = idle;
+    const who = h('b', null, 'The council'), step = h('span', null, 'ready'), stage = h('div.cn-orb', null, h('div.stage', null, cloud(() => plan, { small: true })), who, step);
+    const act = l => { const now = l.at(-1), live = now?.status === 'running'; plan = teamPlan(l, heads); who.textContent = live ? now.model : 'The council'; step.textContent = live ? now.doing : 'choosing the next model'; };
+    const rest = text => { plan = idle; who.textContent = 'The council'; step.textContent = text; stage.classList.remove('busy'); };
+    body.append(h('section.card.cn-hero', null, h('div.cn-ask', null, h('p.eyebrow', null, 'AI Council · free models only'), h('p.big', null, 'Ask a hard question'), h('form', { async onsubmit(e) {
       e.preventDefault(); if (ctl) return; box.stop(); const q = box.text;
       if (!q) { box.note.textContent = 'Type a question first.'; return; } if (looksLikeKey(q)) { box.note.textContent = 'That looks like an AI key, so it was not sent. Add keys in Settings only.'; return; }
-      ctl = new AbortController(); const me = ctl; ask.disabled = true; stop.hidden = false; live.replaceChildren();
-      const out = await runCouncil({ question: q, models, signal: me.signal, onStep: l => { if (!me.signal.aborted) { const first = !live.firstChild; live.replaceChildren(card(h('h2', null, 'The council is working'), h('p.small', null, 'This can take a minute or two.'), steps(l))); if (first) live.scrollIntoView({ block: 'nearest' }); } } }).catch(() => ({ error: 'Something went wrong in the council. Try again.' }));
-      if (ctl === me) { ctl = null; ask.disabled = false; stop.hidden = true; }
+      ctl = new AbortController(); const me = ctl; ask.disabled = true; stop.hidden = false; live.replaceChildren(); stage.classList.add('busy');
+      const out = await runCouncil({ question: q, models, signal: me.signal, onStep: l => { if (!me.signal.aborted) { act(l); const first = !live.firstChild; live.replaceChildren(card(h('h2', null, 'The council is working'), h('p.small', null, 'This can take a minute or two.'), steps(l))); if (first) live.scrollIntoView({ block: 'nearest' }); } } }).catch(() => ({ error: 'Something went wrong in the council. Try again.' }));
+      if (ctl === me) { ctl = null; ask.disabled = false; stop.hidden = true; rest(out.answer ? 'final answer ready' : 'ready'); }
       if (out.stopped) return live.replaceChildren(h('p.small', null, 'Stopped.'));
       if (out.error) return live.replaceChildren(h('div.msg.problem', null, h('p', null, out.error), h('div.row', null, h('a.btn', { href: '#/settings/ai' }, 'AI settings'))));
       store.put('councils', out); box.clear(); live.replaceChildren(card(h('h2', null, q), result(out))); drawPast(); live.scrollIntoView({ block: 'start' });
-    } }, box.area, h('div.row', null, ask, stop, box.talk), box.note),
-    h('p.small', null, `On your council: ${models.map(m => m.name).join(', ')}, through ${where}.`),
+    } }, box.area, h('div.row', null, ask, stop, box.talk), box.note)), stage,
+    h('ul.cn-heads', { 'aria-label': 'On your council' }, models.map(m => h('li', null, h('b', null, m.name), h('span', null, `Ready, through ${SERVICES[m.service].name}`)))),
     h('p.small', null, 'Each question uses 2 to 4 of your free messages, sometimes more when a model is busy. Your name and memories are not sent, but don\'t type private things: these are free outside services.')), live);
   }
   drawPast(); body.append(past); return () => ctl?.abort();

@@ -171,7 +171,7 @@ export function lineUp(store, max = 5) {
   all.sort((a, b) => a.i - b.i);
   const seen = new Set(), fresh = all.filter(m => { const k = makerOf(m.service, m.id); return !seen.has(k) && seen.add(k); });
   return [...fresh, ...all.filter(m => !fresh.includes(m))].slice(0, max).map(({ service, id }) => ({
-    id: service + ':' + id, name: modelName(id), service,
+    id: service + ':' + id, name: modelName(id), service, maker: makerOf(service, id),
     ask: (prompt, { signal, json } = {}) => ask({ service, model: id, key: store.key(service), messages: [{ role: 'user', content: prompt }], maxTokens: 2500, json, signal }),
   }));
 }

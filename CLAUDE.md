@@ -18,7 +18,8 @@ A static website anyone can use with their own AI key. Plain ES modules in `site
 - `js/store.js` is the only file that saves anything. Every record has an `id` and `updated`, and deletions leave a marker, so accounts and syncing can be added there later.
 - `js/ai.js` is the only file that talks to AI services. Recheck their terms and limits in the official docs before changing what the page says about them. Google allows only its paid service for people in the EEA, Switzerland and the UK (`countries.js`).
 - `js/sections.js` lists every section and its one sentence. `js/pages/` has one file per page.
+- From 1000 px wide, `#/` is the command center (`pages/center.js`) and every other page is a panel beside the menu. Narrower screens start on the Dashboard with the tab bar. `js/cloud.js` draws the particles with WebGL and falls back to the ring in `js/orb.js`. `js/today.js` has the numbers, calendar and to-do list that both first screens share.
 - A new file in `site/` must be added to the list in `sw.js`. A test checks.
 
 ## Design
-Every colour is a variable in `site/css/theme.css`; never write one anywhere else. Phone first: check 320 and 375 px, tap sizes of 44 px, and text boxes of at least 16 px. Typing must always work where talking does. Words are short and plain.
+Every colour is a variable in `site/css/theme.css`; never write one anywhere else. Phone first: check 320 and 375 px, then 1000 and 1280 px, tap sizes of 44 px, and text boxes of at least 16 px. Typing must always work where talking does. Words are short and plain.

@@ -2,6 +2,10 @@
 
 Your own AI helper, in the browser. Ask it questions, practise for job interviews, and let it remember things for you. It works on a phone and can be added to the Home Screen.
 
+On a laptop it opens as a command center: your numbers and to-dos on one side, voice and shortcuts on the other, and the AI that is answering in the middle.
+
+Try it: https://jarvis-chioma.vercel.app
+
 You bring your own free AI key. There is no account, no tracking and no server: your details stay in your browser, and your key goes only to the AI service it belongs to.
 
 ## What works
@@ -37,7 +41,7 @@ You need Node 22 or newer. There is nothing to install.
 npm start        # the real app, at http://localhost:4173
 npm run fake     # the same app with a pretend AI, at http://localhost:4174 (the key is test-key)
 npm test         # quick checks
-npm run smoke    # goes through the whole app in a hidden Chrome or Edge at phone size
+npm run smoke    # goes through the whole app in a hidden Chrome or Edge at phone and laptop size
 ```
 
 `site/` is the whole website: plain HTML, CSS and JavaScript. Any static host can serve it; `vercel.json` sets the security headers on Vercel.

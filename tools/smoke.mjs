@@ -13,7 +13,7 @@ const out = process.argv[2], exe = [process.env.CHROME, 'C:/Program Files/Google
 if (!exe) { console.error('No Chrome or Edge found. Set CHROME to its path.'); process.exit(2); }
 if (out) mkdirSync(out, { recursive: true });
 const site = await serve({ fake: true, pace: 2 }), dir = mkdtempSync(join(tmpdir(), 'jarvis-smoke-')), sleep = ms => new Promise(ok => setTimeout(ok, ms));
-const chrome = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const chrome = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--hide-scrollbars', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 let failed = 0; const problems = [], t0 = Date.now();
 try {
   const ws = new WebSocket(await new Promise((ok, no) => { let s = ''; chrome.stderr.on('data', d => { s += d; const m = s.match(/ws:\/\/\S+/); if (m) ok(m[0]); }); setTimeout(() => no(Error('Chrome did not start')), 15000); }));
@@ -30,10 +30,10 @@ try {
   const open = async key => { await js(`location.hash='#/${key}'`); await until(`$('#app').dataset.page==='${key}'`, key); await sleep(40); };
   const check = async (name, f) => { try { await f(); console.log('ok    ' + name); } catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.message.split('\n')[0]}`); } };
   // Nothing may stick out sideways, be too small to tap, or make an iPhone zoom in.
-  const fits = async where => { const bad = await js(`const W=innerWidth,r=[];if(document.documentElement.scrollWidth>W||$('main').scrollWidth>$('main').clientWidth)r.push('wider than the screen');
+  const fits = async where => { const bad = await js(`const W=innerWidth,r=[];if(document.documentElement.scrollWidth>W||$('main').scrollWidth>$('main').clientWidth+1)r.push('wider than the screen');
     for(const e of $$('main *'))if(e.getClientRects().length&&!e.closest('.sr,pre,table')&&e.getBoundingClientRect().right>W+1)r.push('sticks out: '+e.tagName+'.'+e.className);
-    for(const e of $$('main button,main a.btn,main summary,main select,main input:not([type=checkbox],[type=radio],[type=file]),.tabs a'))if(e.offsetParent&&e.getBoundingClientRect().height<43.5)r.push('too small to tap: '+(e.textContent||e.placeholder).slice(0,30));
-    for(const e of $$('main input,main select,main textarea'))if(parseFloat(getComputedStyle(e).fontSize)<16)r.push('zooms on iPhone: '+e.tagName);return [...new Set(r)].slice(0,4)`); assert.deepEqual(bad, [], where); };
+    if(W<1000)for(const e of $$('main button,main a.btn,main summary,main select,main input:not([type=checkbox],[type=radio],[type=file]),.tabs a'))if(e.offsetParent&&e.getBoundingClientRect().height<43.5)r.push('too small to tap: '+(e.textContent||e.placeholder).slice(0,30));
+    if(W<1000)for(const e of $$('main input,main select,main textarea'))if(parseFloat(getComputedStyle(e).fontSize)<16)r.push('zooms on iPhone: '+e.tagName);return [...new Set(r)].slice(0,4)`); assert.ok(!bad.length, where + ': ' + bad.join(' | ')); };
 
   await size(375, 667); await cdp('Page.navigate', { url: site.url }); await until(`$('.setup h1')`, 'setup');
   await check('a new visitor is set up, a wrong key is refused, a right one works', async () => {
@@ -77,6 +77,13 @@ try {
       const { result } = await cdp('Runtime.evaluate', { expression: `document.querySelector('input[type=file]')` }); await cdp('DOM.setFileInputFiles', { files: [f], objectId: result.objectId });
       await until(`/Connect an AI/.test($('h1').textContent)`, 'the key step'); await js(`press('Back')`); await js(`press('Back')`); assert.equal(await js(`return $('.setup input').value`), 'Ada');
     } finally { session = here; }
+  });
+  await check('on a laptop the command center answers, jumps and keeps to-dos', async () => {
+    await size(1280, 800, false); await js(`location.hash='#/'`); await until(`$('.page-center .clock')`, 'the command center'); await fits('center'); assert.match(await js(`return $('.caption').textContent`), /Ada/); assert.equal(await js(`return $$('.page-center>canvas.cloud').length`), 1, 'the particle cloud did not draw'); await sleep(900); await pic('30-center');
+    await js(`type('.page-center .col form.row input[maxlength="4000"]','What is a nurse?');press('Send')`); await until(`/Open in Chat/.test($('.caption').textContent)`, 'an answer'); assert.match(await js(`return $('.caption').textContent`), /Second point/); await pic('31-center-answer'); await fits('center answer');
+    await js(`type('.page-center .col form.row input[maxlength="4000"]','remind me to call Sam');press('Send')`); await until(`/call Sam/.test($('.col .list').textContent)`, 'the to-do');
+    await js(`type('.page-center .col form.row input[maxlength="4000"]','open council');press('Send')`); await until(`$('#app').dataset.page==='council'`, 'the jump'); await sleep(900); await pic('32-laptop-council'); await fits('laptop council');
+    for (const s of [...SECTIONS, { key: 'menu' }]) { await open(s.key); await fits('laptop ' + s.key); } await size(1000, 700, false); await js(`location.hash='#/'`); await until(`$('.page-center')`, 'the small laptop'); await fits('small laptop'); await pic('34-small-laptop'); await size(375, 667); await until(`$('#app').dataset.page==='home'`, 'the phone layout');
   });
   await check('changing country turns Gemini off', async () => { await open('settings'); assert.ok(!/only paid Gemini/.test(await js(`return $('#ai').textContent`))); await js(`type('#you select','DE')`); assert.match(await js(`return $('#ai').textContent`), /only paid Gemini/); });
   await check('it is all still there after a reload, and without internet', async () => { await until(`navigator.serviceWorker.controller||await navigator.serviceWorker.ready`, 'the offline copy'); await cdp('Page.reload'); await sleep(300); await until(`$('#app main .page')`, 'the page'); await open('memory'); assert.match(await js(`return $('.list').textContent`), /I like tea/); await cdp('Network.enable'); await cdp('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); site.close(); await cdp('Page.reload'); await sleep(500); await until(`/I like tea/.test($('.list')?.textContent)`, 'the page offline'); problems.length = 0; });

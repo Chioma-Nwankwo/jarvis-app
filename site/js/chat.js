@@ -1,6 +1,6 @@
 // What chat tells the model about the person, and the commands Jarvis handles itself without any AI.
 import { countryName } from './countries.js';
-import { looksLikeKey } from './ai.js';
+import { askMine, looksLikeKey, modelName, SERVICES } from './ai.js';
 
 const WORK = { remote: 'remote work', hybrid: 'hybrid work', onsite: 'on-site work', any: 'any way of working' };
 const KNOWN = 60;
@@ -39,4 +39,19 @@ export function command(store, message) {
   if ((m = end.match(/^(?:remind me to|add (?:a )?to-?do:?)\s+(.{2,500})$/is) ?? end.match(/^add\s+(.{2,500}?)\s+to my (?:to-?do )?list$/is))) return store.put('todos', { text: m[1], at: Date.now(), done: false }) ? `Added to your to-do list: ${m[1]}${/^remind/i.test(end) ? '\n\nI can\'t send reminders, so check your list on the Dashboard.' : ''}` : 'I could not save that. This browser may be out of space.';
   if (/^(?:what'?s on my (?:to-?do )?list|what are my to-?dos|show (?:me )?my (?:to-?do(?:s| list)|list))$/i.test(end)) { const l = store.list('todos').filter(x => !x.done); return l.length ? `On your list:\n${bullets(l)}` : 'Your to-do list is empty.'; }
   return null;
+}
+
+/** Handles a command without AI and saves both sides. Returns the answer, or null when the message is for the model. */
+export function local(store, text) {
+  const said = command(store, text); if (!said) return null;
+  const a = { role: 'assistant', content: said, by: 'Jarvis, no AI used', local: true };
+  if (!/looks like an AI key/.test(said)) { store.put('chat', { role: 'user', content: text, local: true }); store.put('chat', a); } return a;
+}
+/** Asks the model with the conversation so far, and saves both sides. */
+export async function reply(store, text, { signal, onText }) {
+  // Commands handled here are left out: the model doesn't need them, and the memory itself is already in its instructions.
+  const mine = { role: 'user', content: text }, history = [...store.list('chat').filter(m => !m.local), mine];
+  const r = await askMine(store, { system: systemPrompt(store), messages: recent(history), signal, onText });
+  const a = { role: 'assistant', content: r.text + (r.cut ? '\n\n*(The answer was cut short. Say "continue" for the rest.)*' : ''), by: `${modelName(r.model)}, on ${SERVICES[r.service].name}${r.instead ? ' (your model was busy)' : ''}` };
+  store.put('chat', mine); store.put('chat', a); return a;
 }

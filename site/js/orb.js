@@ -1,8 +1,10 @@
 // The orb: a ring of spikes from terracotta to saffron and cream. Its colours come from css/theme.css.
-const still = matchMedia('(prefers-reduced-motion: reduce)');
-const rgb = n => { const x = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); };
+const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false };
+export const rgb = n => { const x = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); };
 let mode = 'idle';
-export const orbMode = m => { mode = m; };
+export const orbMode = m => { mode = m; }, orbState = () => mode;
+/** How lively the particle cloud should be, 0 to 1. */
+export const orbLevel = t => mode === 'listen' ? .45 + .15 * Math.sin(t / 220) : mode === 'think' ? .25 : mode === 'speak' ? .3 + .35 * Math.abs(Math.sin(t / 140)) : .02;
 /** Draws for as long as the canvas is on the page. */
 export function orb() {
   const c = document.createElement('canvas'); c.className = 'orb'; c.setAttribute('aria-hidden', 'true');

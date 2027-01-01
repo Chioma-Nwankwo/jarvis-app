@@ -1,8 +1,8 @@
 import { h, btn, iconBtn, offerKey, speakBox, sure, toast } from '../ui.js';
 import { icon } from '../icons.js';
 import { render } from '../markdown.js';
-import { askMine, ready, activeService, activeModel, modelName, SERVICES } from '../ai.js';
-import { systemPrompt, recent, command } from '../chat.js';
+import { ready, activeService, activeModel, modelName } from '../ai.js';
+import { local, reply } from '../chat.js';
 import { speak, quiet, unlockVoice, canSpeak } from '../voice.js';
 import { orbMode } from '../orb.js';
 
@@ -29,19 +29,15 @@ export default function chat({ store, body }) {
   async function run(text) {
     if (ctl || !text) return; box.clear(); grow(); quiet(); if (store.setting('readAloud')) unlockVoice(); box.note.textContent = '';
     if (!store.list('chat').length) log.replaceChildren();
-    const mine = { role: 'user', content: text }, quick = command(store, text); 
-    log.append(bubble(mine));
-    if (quick) { const a = { role: 'assistant', content: quick, by: 'Jarvis, no AI used', local: true }; if (!/looks like an AI key/.test(quick)) { store.put('chat', { ...mine, local: true }); store.put('chat', a); } log.append(bubble(a)); say.textContent = quick; return down(); }
+    const mine = { role: 'user', content: text }, quick = local(store, text); log.append(bubble(mine));
+    if (quick) { log.append(bubble(quick)); say.textContent = quick.content; return down(); }
     const live = h('div.msg.assistant', null, h('p.wait', null, 'Thinking…')); log.append(live); down(); orbMode('think');
     ctl = new AbortController(); const me = ctl; face(true); let full = '', due = 0;
     const paint = () => { due = 0; const stick = near(); live.replaceChildren(render(full)); if (stick) down(); };
     try {
-      // Commands handled here are left out: the model doesn't need them, and the memory itself is already in its instructions.
-      const history = [...store.list('chat').filter(m => !m.local), mine];
-      const r = await askMine(store, { system: systemPrompt(store), messages: recent(history), signal: me.signal, onText: t => { full = t; due ||= requestAnimationFrame(paint); } });
-      cancelAnimationFrame(due); const a = { role: 'assistant', content: r.text + (r.cut ? '\n\n*(The answer was cut short. Say "continue" for the rest.)*' : ''), by: `${modelName(r.model)}, on ${SERVICES[r.service].name}${r.instead ? ' (your model was busy)' : ''}` };
-      store.put('chat', mine); store.put('chat', a); const stick = near(); live.replaceWith(bubble(a)); if (stick) down(); say.textContent = r.text; orbMode('idle');
-      if (store.setting('readAloud') && log.isConnected) { orbMode('speak'); speak(r.text, () => orbMode('idle')); }
+      const a = await reply(store, text, { signal: me.signal, onText: t => { full = t; due ||= requestAnimationFrame(paint); } });
+      cancelAnimationFrame(due); const stick = near(); live.replaceWith(bubble(a)); if (stick) down(); say.textContent = a.content; orbMode('idle');
+      if (store.setting('readAloud') && log.isConnected) { orbMode('speak'); speak(a.content, () => orbMode('idle')); }
     } catch (e) {
       cancelAnimationFrame(due); orbMode('idle');
       if (e.kind === 'stopped' && full) { const a = { role: 'assistant', content: full, by: 'Stopped' }; store.put('chat', mine); store.put('chat', a); live.replaceWith(bubble(a)); }
