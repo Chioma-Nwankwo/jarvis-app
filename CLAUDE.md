@@ -22,6 +22,7 @@ A static website anyone can use with their own AI key. Plain ES modules in `site
 - `js/places.js` lists every other outside address. The Content-Security-Policy must name the same ones; a test checks.
 - `js/sync.js` keeps an account in step: pull what is new, then push what changed, newest wins. `supabase/schema.sql` is the database: change it there as a migration first. People can only read their own rows and can only write through `push`.
 - `js/trade.js` is the practice-trading engine. It acts on closed candles and enters at the next open. The tests prove it never looks ahead: keep them.
+- `js/flow.js` has the order flow sums (delta, CVD, VWAP, value area, footprint), from the buy and sell volumes in the public candles. A rule compares a candle with the day's levels from before it.
 - `js/world.js` is the 3D map. Without WebGL the page is a plain list.
 - In pages use `add()` and `fill()` from `js/ui.js`, not the browser's `append` and `replaceChildren`, which write lists and `false` out as text.
 - `js/sections.js` lists every section and its one sentence. `js/pages/` has one file per page.

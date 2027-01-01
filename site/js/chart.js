@@ -7,7 +7,7 @@ const line = (x1, y1, x2, y2, cls) => el('line', { x1, y1, x2, y2, class: cls })
 function plot({ n, label, marks, side, foot, read, rest }) {
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': label }), cross = line(0, 0, 0, H, 'cross'), says = h('p.small.says', null, rest);
   cross.setAttribute('visibility', 'hidden'); svg.append(...side.map(s => line(0, s.y, W, s.y, 'grid')), ...marks, cross);
-  const names = h('div.ticks', { 'aria-hidden': 'true' }, side.map(s => { const e = h('span', { class: s.cls }, s.text); e.style.top = `${s.y / H * 100}%`; return e; }));
+  const names = h('div.ticks', { 'aria-hidden': 'true' }, side.map(s => { const e = h('span', { class: s.cls }, s.text); e.style.top = `${(s.at ?? s.y) / H * 100}%`; return e; }));
   const move = e => { const b = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - b.left) / b.width * n))), x = (i + .5) * W / n; cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); says.textContent = read(i); };
   svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); says.textContent = rest; });
   return h('div.plot', null, svg, names, h('p.foot', { 'aria-hidden': 'true' }, foot.map(t => h('span', null, t))), says);
@@ -27,14 +27,38 @@ export function scoreLine(list, { label }) {
 }
 export const price = v => v.toLocaleString('en-GB', { maximumFractionDigits: v < 10 ? 4 : v < 1000 ? 2 : 0 });
 const stampOf = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-/** Candles with a trade drawn on them: where it got in and out, its stop and its target. */
-export function candles(c, t) {
-  const all = [...c.flatMap(k => [k.h, k.l]), t.entry, t.exit, t.stop, t.target], lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * .05 || 1, y = v => (hi + pad - v) / (hi - lo + 2 * pad) * H, step = W / c.length, at = time => { let i = c.findIndex(k => k.t >= time); return ((i < 0 ? c.length - 1 : i) + .5) * step; };
-  const marks = c.flatMap((k, i) => { const up = k.c >= k.o ? 'up' : 'down', x = (i + .5) * step; return [line(x, y(k.h), x, y(k.l), up), el('rect', { x: x - step * .32, width: step * .64, y: y(Math.max(k.o, k.c)), height: Math.max(1, Math.abs(y(k.o) - y(k.c))), class: up })]; });
+/** Labels that would sit on top of each other are pushed apart. `gap` is in the picture's own units. */
+export function apart(list, gap = 21) {
+  const l = list.sort((a, b) => a.y - b.y).map(s => ({ ...s, at: s.y })); l.forEach((s, i) => { s.at = Math.max(s.at, i ? l[i - 1].at + gap : 6); });
+  let floor = H - 4; for (const s of [...l].reverse()) { s.at = Math.min(s.at, floor); floor = s.at - gap; } return l;
+}
+/** Candles with a trade drawn on them: where it got in and out, its stop and its target. flow: {vwap, vah, val, poc, rows} adds the day's levels. */
+export function candles(c, t, { flow = null, small = false } = {}) {
+  const must = [...c.flatMap(k => [k.h, k.l]), t.entry, t.exit, t.stop, t.target]; let lo = Math.min(...must), hi = Math.max(...must); const room = (hi - lo) * .6, near = v => v >= lo - room && v <= hi + room;
+  const extra = flow ? [['VAH', flow.vah, 'value'], ['VAL', flow.val, 'value'], ['POC', flow.poc, 'poc']].filter(([, v]) => near(v)) : []; for (const [, v] of extra) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const pad = (hi - lo) * .05 || 1, y = v => (hi + pad - v) / (hi - lo + 2 * pad) * H, step = W / c.length, at = time => { let i = c.findIndex(k => k.t >= time); return ((i < 0 ? c.length - 1 : i) + .5) * step; }, marks = [];
+  for (const r of flow?.rows ?? []) { const top = Math.max(0, y(r.high)), low = Math.min(H, y(r.low)); if (low > top) marks.push(el('rect', { x: 0, width: Math.max(1, r.of * W * .25), y: top, height: Math.max(.5, low - top - 1), class: 'prof' })); }
+  marks.push(...c.flatMap((k, i) => { const up = k.c >= k.o ? 'up' : 'down', x = (i + .5) * step; return [line(x, y(k.h), x, y(k.l), up), el('rect', { x: x - step * .32, width: step * .64, y: y(Math.max(k.o, k.c)), height: Math.max(1, Math.abs(y(k.o) - y(k.c))), class: up })]; }));
+  for (const [, v, cls] of extra) marks.push(line(0, y(v), W, y(v), cls));
+  // The VWAP starts again each day, so each day is its own line. Where it leaves the picture, the line stops.
+  let run = []; const draw = () => { if (run.length > 1) marks.push(el('polyline', { points: run.join(' '), class: 'line' })); run = []; };
+  if (flow) { c.forEach((k, i) => { const v = flow.vwap[i], ok = v !== null && y(v) >= 0 && y(v) <= H; if (!ok || (i && Math.floor(k.t / 864e5) !== Math.floor(c[i - 1].t / 864e5))) draw(); if (ok) run.push(`${(i + .5) * step},${y(v)}`); }); draw(); }
   marks.push(el('rect', { x: at(t.in), width: Math.max(2, at(t.out) - at(t.in)), y: 0, height: H, class: 'held' }), line(0, y(t.stop), W, y(t.stop), 'stop'), line(0, y(t.target), W, y(t.target), 'target'), line(at(t.in), y(t.entry), at(t.out), y(t.exit), 'path'), line(at(t.in), y(t.entry), at(t.in), y(t.entry), 'dot'), line(at(t.out), y(t.exit), at(t.out), y(t.exit), 'dot'));
-  // Labels that would sit on top of each other are pushed apart.
-  const side = [{ v: t.target, text: `Target ${price(t.target)}`, cls: 'target' }, { v: t.entry, text: `In ${price(t.entry)}` }, { v: t.stop, text: `Stop ${price(t.stop)}`, cls: 'stop' }].map(s => ({ ...s, y: y(s.v) })).sort((a, b) => a.y - b.y);
-  return h('figure.chart.candles', null, plot({ n: c.length, label: `Candles around the trade. In at ${price(t.entry)}, out at ${price(t.exit)}.`, marks, side, foot: [stampOf(c[0].t), stampOf(c.at(-1).t)], read: i => `${stampOf(c[i].t)}: opened ${price(c[i].o)}, high ${price(c[i].h)}, low ${price(c[i].l)}, closed ${price(c[i].c)}`, rest: 'The shaded part is when the trade was open.' }));
+  const last = flow?.vwap.findLast(v => v !== null), side = apart([{ v: t.target, text: `Target ${price(t.target)}`, cls: 'target' }, { v: t.entry, text: `In ${price(t.entry)}` }, { v: t.stop, text: `Stop ${price(t.stop)}`, cls: 'stop' }, ...extra.map(([n, v]) => ({ v, text: `${n} ${price(v)}`, cls: 'level' })), ...(last && y(last) >= 0 && y(last) <= H ? [{ v: last, text: `VWAP ${price(last)}`, cls: 'level' }] : [])].map(s => ({ ...s, y: y(s.v) })));
+  return h('figure.chart.candles', { class: small ? 'chart candles small' : 'chart candles' }, plot({ n: c.length, label: `Candles around the trade. In at ${price(t.entry)}, out at ${price(t.exit)}.`, marks, side, foot: [stampOf(c[0].t), stampOf(c.at(-1).t)], read: i => `${stampOf(c[i].t)}: opened ${price(c[i].o)}, high ${price(c[i].h)}, low ${price(c[i].l)}, closed ${price(c[i].c)}`, rest: 'The shaded part is when the trade was open.' }));
+}
+const coins = v => Math.abs(v) >= 100 ? Math.round(v).toLocaleString('en-GB') : v.toFixed(Math.abs(v) < 1 ? 3 : 1), signed = v => `${v < 0 ? '−' : '+'}${coins(Math.abs(v))}`;
+/** Two strips under the candles: who pushed in each candle (delta), and the running total (CVD). */
+export function pushes(c, deltas, total, coin) {
+  const step = W / c.length, top = Math.max(...deltas.map(Math.abs), 1e-9), y = v => H / 2 - v / top * (H / 2 - 6), lo = Math.min(...total), hi = Math.max(...total), z = v => H - 10 - (v - lo) / (hi - lo || 1) * (H - 20);
+  const strip = (title, o) => h('figure.chart.candles.strip', null, h('figcaption', null, title), plot({ n: c.length, foot: [], rest: '', ...o }));
+  return [strip('Delta: buying minus selling in each candle', { label: 'Delta in each candle', marks: [line(0, H / 2, W, H / 2, 'base'), ...deltas.map((v, i) => el('rect', { x: (i + .16) * step, width: step * .68, y: Math.min(y(v), H / 2), height: Math.max(1, Math.abs(y(v) - H / 2)), class: v >= 0 ? 'up' : 'down' }))], side: [{ y: 20, text: `${signed(top)} ${coin}` }, { y: H - 20, text: `${signed(-top)} ${coin}` }], read: i => `${stampOf(c[i].t)}: ${signed(deltas[i])} ${coin}` }),
+    strip('CVD: the running total of delta', { label: 'Running total of delta', marks: [el('polyline', { points: total.map((v, i) => `${(i + .5) * step},${z(v)}`).join(' '), class: 'total' })], side: [{ y: z(total.at(-1)), text: `${signed(total.at(-1))} ${coin}` }], read: i => `${stampOf(c[i].t)}: ${signed(total[i])} ${coin} so far` })];
+}
+/** One candle opened up: selling on the left, buying on the right, at each price. */
+export function prints(f, coin) {
+  const top = Math.max(...f.rows.flatMap(r => [r.sell, r.buy])), bar = (v, cls) => { const i = h('i', { class: cls }); i.style.width = `${v / top * 62}%`; return i; }, busy = f.rows.reduce((a, r) => r.sell + r.buy > a.sell + a.buy ? r : a);
+  return h('div.scroll', null, h('table.prints', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, `Sold (${coin})`), h('th', { scope: 'col' }, 'Price'), h('th', { scope: 'col' }, `Bought (${coin})`))), h('tbody', null, f.rows.map(r => h('tr', { class: r === busy ? 'busy' : null }, h('td', null, h('span', null, coins(r.sell), bar(r.sell, 'sold'))), h('th', { scope: 'row' }, price(r.p)), h('td', null, h('span', null, bar(r.buy, 'bought'), coins(r.buy))))))));
 }
 /** How the fake money went up and down. */
 export function worth(curve, from, to, start) {

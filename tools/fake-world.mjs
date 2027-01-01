@@ -1,7 +1,7 @@
 // Pretend versions of every outside service except the AI ones: accounts, prices, news, studies, tech talk and the job sites.
 // fakeWorld() returns something that works like fetch. Used by the tests, the smoke check and "npm run fake".
 import { createHash, randomUUID } from 'node:crypto';
-const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } }), DAY = 864e5, MS = { '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': DAY };
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } }), DAY = 864e5, MS = { '5m': 3e5, '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': DAY };
 const wobble = n => parseInt(createHash('md5').update(String(n)).digest('hex').slice(0, 6), 16) / 0xffffff - .5;
 const at = (t, base) => base * (1 + .12 * Math.sin(t / (DAY * 9)) + .03 * Math.sin(t / (DAY * 1.3)) + .012 * wobble(t));
 export function fakeWorld({ now = () => Date.now() } = {}) {
@@ -9,9 +9,10 @@ export function fakeWorld({ now = () => Date.now() } = {}) {
     const url = new URL(String(input)), p = url.searchParams, head = new Headers(init.headers), body = init.body ? JSON.parse(init.body) : null; world.seen.push({ url: url.href, head: Object.fromEntries(head), body });
     if (world.down) throw Error('down');
     if (url.host.endsWith('.supabase.co')) return account(url, p, head, body, init.method);
+    if (url.pathname === '/api/v3/aggTrades') { const t = Number(p.get('startTime')); return json(Array.from({ length: 300 }, (_, i) => ({ a: t + i, p: String((50000 + 60 * wobble(t + i)).toFixed(2)), q: String((1 + wobble(i)).toFixed(3)), T: t + i * 199, m: wobble(t * 3 + i) > 0 }))); }
     if (url.host === 'data-api.binance.vision') {
       const ms = MS[p.get('interval')], base = { BTCUSDT: 50000, ETHUSDT: 3000 }[p.get('symbol')] ?? 100, n = Number(p.get('limit')), end = Math.min(Number(p.get('endTime') ?? now()), now()), last = Math.floor(end / ms) * ms; let from = p.has('startTime') ? Math.ceil(Number(p.get('startTime')) / ms) * ms : last - (n - 1) * ms; const out = [];
-      for (let t = from; t <= last && out.length < n; t += ms) { const o = at(t, base), c = at(t + ms, base); out.push([t, String(o), String(Math.max(o, c) * 1.004), String(Math.min(o, c) * .996), String(c), '1', t + ms - 1]); } return json(out);
+      for (let t = from; t <= last && out.length < n; t += ms) { const o = at(t, base), c = at(t + ms, base); out.push([t, String(o), String(Math.max(o, c) * 1.004), String(Math.min(o, c) * .996), String(c), ...(v => [String(v), t + ms - 1, String(v * (o + c) / 2), 500, String(v * (.5 + .4 * wobble(t + 7)))])(10 + 8 * wobble(t + 3))]); } return json(out);
     }
     if (url.host === 'api.gdeltproject.org') return /nothing/.test(p.get('query')) ? new Response('Please limit requests to one every 5 seconds') : json({ articles: [1, 2, 3].map(n => ({ url: `https://news.example/${n}`, title: `News ${n} &amp; more <b>bold</b>`, seendate: new Date(now() - n * DAY).toISOString().replace(/[-:]|\.\d+/g, ''), domain: 'news.example' })).concat({ url: 'javascript:alert(1)', title: 'Bad link', seendate: '20270101T000000Z', domain: 'x' }) });
     if (url.host === 'api.crossref.org') return json({ message: { items: [{ title: ['A study of things'], author: [{ family: 'Okafor' }, { family: 'Lee' }], issued: { 'date-parts': [[2026, 5, 2]] }, URL: 'https://doi.org/10.1/x', 'container-title': ['Journal of Things'], abstract: '<jats:p>Abstract We looked at things.</jats:p>' }] } });

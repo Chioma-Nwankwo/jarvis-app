@@ -1,10 +1,27 @@
 // The practice-trading engine: fake money only. Plain maths with no page and no network, so the tests can check it.
 // It decides when a candle has closed, and buys or sells at the next candle's open, so it never uses a price it could not have known.
+import { push, vwap, levels, sameDay, delta, DAY } from './flow.js';
 export const COINS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP'];
-export const FRAMES = { '1h': { name: '1 hour', ms: 36e5, test: 5000 }, '15m': { name: '15 minutes', ms: 9e5, test: 5000 }, '4h': { name: '4 hours', ms: 144e5, test: 4000 }, '1d': { name: '1 day', ms: 864e5, test: 1500 } };
+export const FRAMES = { '1h': { name: '1 hour', ms: 36e5, test: 5000 }, '15m': { name: '15 minutes', ms: 9e5, test: 5000 }, '5m': { name: '5 minutes', ms: 3e5, test: 8000 }, '4h': { name: '4 hours', ms: 144e5, test: 4000 }, '1d': { name: '1 day', ms: 864e5, test: 1500 } };
 export const START = 1000, FEE = .001, SLIP = .0002;
-// [words, [first number: default, lowest, highest], [second number]]
+// [words, [first number: default, lowest, highest], [second number]]. Some rules need no number.
+// Order flow. "The day" starts at 00:00 UTC, and its levels are taken as they stood before the candle, so the candle can't move its own level.
+const FLOW_RULES = {
+  vwapUp: ['Price is above the day\'s average price (VWAP)'], vwapDown: ['Price is below the day\'s average price (VWAP)'],
+  vwapBounce: ['Price dips to the VWAP and closes back above it'], vwapReject: ['Price rises to the VWAP and closes back below it'],
+  lowBounce: ['Price dips to the value area low and closes back above it'], highReject: ['Price rises to the value area high and closes back below it'],
+  overHigh: ['Price closes above the value area high'], underLow: ['Price closes below the value area low'],
+  buyers: ['Buyers push harder: buying beats selling by #% of the volume', [10, 1, 90]], sellers: ['Sellers push harder: selling beats buying by #% of the volume', [10, 1, 90]],
+  cvdUp: ['More was bought than sold over the last # candles (CVD up)', [12, 2, 400]], cvdDown: ['More was sold than bought over the last # candles (CVD down)', [12, 2, 400]],
+  absorbLow: ['Sellers push by #% of the volume, but price still closes in the top half of the candle (absorption)', [10, 1, 90]], absorbHigh: ['Buyers push by #% of the volume, but price still closes in the bottom half of the candle (absorption)', [10, 1, 90]],
+};
+export const isFlow = type => Object.hasOwn(FLOW_RULES, type);
+const DAILY = new Set(['vwapUp', 'vwapDown', 'vwapBounce', 'vwapReject', 'lowBounce', 'highReject', 'overHigh', 'underLow']);
+/** The day's levels only mean something when a day has many candles. */
+export const hasDay = frame => FRAMES[frame].ms <= 36e5;
+export const MOST = 4;
 export const RULES = {
+  ...FLOW_RULES,
   above: ['Price is above its average of the last # candles', [50, 2, 400]], below: ['Price is below its average of the last # candles', [50, 2, 400]],
   crossUp: ['The #-candle average crosses above the #-candle average', [10, 2, 200], [30, 3, 400]], crossDown: ['The #-candle average crosses below the #-candle average', [10, 2, 200], [30, 3, 400]],
   rsiBelow: ['RSI (14) is below #', [30, 1, 99]], rsiAbove: ['RSI (14) is above #', [70, 1, 99]],
@@ -12,11 +29,12 @@ export const RULES = {
   upRow: ['# candles in a row closed up', [3, 1, 10]], downRow: ['# candles in a row closed down', [3, 1, 10]],
 };
 const within = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi, whole = (v, r) => Number.isInteger(v) && within(v, r[1], r[2]);
-const cleanRule = r => { const d = Object.hasOwn(RULES, r?.type) ? RULES[r.type] : null; if (!d || !whole(r.a, d[1]) || (d[2] && (!whole(r.b, d[2]) || r.b <= r.a))) return null; return { type: r.type, a: r.a, ...(d[2] && { b: r.b }) }; };
+const cleanRule = r => { const d = Object.hasOwn(RULES, r?.type) ? RULES[r.type] : null; if (d && !d[1]) return { type: r.type }; if (!d || !whole(r.a, d[1]) || (d[2] && (!whole(r.b, d[2]) || r.b <= r.a))) return null; return { type: r.type, a: r.a, ...(d[2] && { b: r.b }) }; };
 /** The parts that decide trades, checked. null when something is missing or out of range. */
 export function cleanStrategy(s) {
-  const when = (Array.isArray(s?.when) ? s.when : []).slice(0, 3).map(cleanRule), exit = s?.exit ? cleanRule(s.exit) : null;
+  const when = (Array.isArray(s?.when) ? s.when : []).slice(0, MOST).map(cleanRule), exit = s?.exit ? cleanRule(s.exit) : null;
   if (!when.length || when.includes(null) || (s.exit && !exit) || !COINS.includes(s.coin) || !Object.hasOwn(FRAMES, s.frame) || !['long', 'short'].includes(s.side)) return null;
+  if (!hasDay(s.frame) && [...when, exit].some(r => r && DAILY.has(r.type))) return null;
   if (!within(s.stop, .1, 50) || !within(s.target, .1, 100) || !within(s.risk, .1, 5)) return null;
   return { coin: s.coin, frame: s.frame, side: s.side, when, exit, stop: s.stop, target: s.target, risk: s.risk };
 }
@@ -32,6 +50,14 @@ export function rsi(c, n = 14) {
 /** A rule as a test for candle i, which looks at candle i and earlier ones only. */
 function tester(c, r) {
   const a = r.a;
+  if (r.type === 'vwapUp' || r.type === 'vwapDown') { const w = vwap(c), k = r.type === 'vwapUp' ? 1 : -1; return i => i >= 0 && w[i] !== null && k * (c[i].c - w[i]) > 0; }
+  if (DAILY.has(r.type)) {
+    const w = /^vwap/.test(r.type) ? vwap(c) : null, at = w ? i => w[i] : (l => i => l(i)?.[/^(low|under)/i.test(r.type) ? 'val' : 'vah'] ?? null)(levels(c)), up = /Bounce$|^over/.test(r.type) ? 1 : -1, touch = /Bounce$|Reject$/.test(r.type);
+    return i => { if (!sameDay(c, i)) return false; const p = at(i - 1); if (p === null || up * (c[i].c - p) <= 0) return false; return touch ? up * (c[i - 1].c - p) > 0 && up * ((up > 0 ? c[i].l : c[i].h) - p) <= 0 : up * (c[i - 1].c - p) <= 0; };
+  }
+  if (r.type === 'buyers' || r.type === 'sellers') { const k = r.type === 'buyers' ? 1 : -1; return i => i >= 0 && k * push(c[i]) >= a; }
+  if (r.type === 'cvdUp' || r.type === 'cvdDown') { const k = r.type === 'cvdUp' ? 1 : -1, sum = [0]; for (const x of c) sum.push(sum.at(-1) + delta(x)); return i => i >= a - 1 && k * (sum[i + 1] - sum[i + 1 - a]) > 0; }
+  if (r.type === 'absorbLow' || r.type === 'absorbHigh') { const k = r.type === 'absorbLow' ? 1 : -1; return i => i >= 0 && -k * push(c[i]) >= a && k * (c[i].c - (c[i].h + c[i].l) / 2) > 0; }
   if (r.type === 'above' || r.type === 'below') { const m = average(c, a), up = r.type === 'above'; return i => m[i] !== null && (up ? c[i].c > m[i] : c[i].c < m[i]); }
   if (r.type === 'crossUp' || r.type === 'crossDown') { const f = average(c, a), s = average(c, r.b), k = r.type === 'crossUp' ? 1 : -1; return i => i > 0 && s[i - 1] !== null && k * (f[i - 1] - s[i - 1]) <= 0 && k * (f[i] - s[i]) > 0; }
   if (r.type === 'rsiBelow' || r.type === 'rsiAbove') { const v = rsi(c), lo = r.type === 'rsiBelow'; return i => v[i] !== null && (lo ? v[i] < a : v[i] > a); }
@@ -40,7 +66,7 @@ function tester(c, r) {
   const k = r.type === 'upRow' ? 1 : -1; return i => { if (i < a - 1) return false; for (let j = i - a + 1; j <= i; j++) if (k * (c[j].c - c[j].o) <= 0) return false; return true; };
 }
 /** How many candles the rules need before they mean anything. */
-export const warmUp = s => Math.max(...[...s.when, ...(s.exit ? [s.exit] : [])].map(r => /^rsi/.test(r.type) ? 100 : Math.max(r.a, r.b ?? 0))) + 1;
+export const warmUp = s => Math.max(...[...s.when, ...(s.exit ? [s.exit] : [])].map(r => DAILY.has(r.type) ? DAY / FRAMES[s.frame].ms : /^rsi/.test(r.type) ? 100 : Math.max(r.a, r.b ?? 0))) + 1;
 
 /** Runs the rules over closed candles [{t,o,h,l,c}], oldest first. Trades start at candle `from` (a time) or after the warm-up. */
 export function run(c, s, { from = 0 } = {}) {

@@ -5,16 +5,17 @@ import { run, cleanStrategy, RULES, rsi, score, halves, START, FEE, SLIP, warmUp
 import { tidy, latest, between } from '../site/js/prices.js';
 import { fakeWorld } from '../tools/fake-world.mjs';
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647, HOUR = 36e5;
-const market = (n, seed = 7) => { const r = rnd(seed); let p = 100; return Array.from({ length: n }, (_, i) => { const o = p, c = p = Math.max(5, p * (1 + (r() - .5) * .03)); return { t: i * HOUR, o, c, h: Math.max(o, c) * (1 + r() * .008), l: Math.min(o, c) * (1 - r() * .008) }; }); };
+const market = (n, seed = 7) => { const r = rnd(seed); let p = 100; return Array.from({ length: n }, (_, i) => { const o = p, c = p = Math.max(5, p * (1 + (r() - .5) * .03)); return { t: i * HOUR, o, c, h: Math.max(o, c) * (1 + r() * .008), l: Math.min(o, c) * (1 - r() * .008) }; }).map(k => { const v = 1 + r() * 9; return { ...k, v, b: v * r(), q: v * (k.h + k.l) / 2 }; }); };
 const base = { coin: 'BTC', frame: '1h', side: 'long', when: [{ type: 'upRow', a: 1 }], exit: null, stop: 2, target: 4, risk: 1 }, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
 
 test('no rule looks ahead: cutting off the future, or changing it, never changes an earlier trade', () => {
   const c = market(900);
   for (const type of Object.keys(RULES)) for (const side of ['long', 'short']) {
-    const s = { ...base, side, when: [{ type, a: Math.min(RULES[type][1][0], 30), ...(RULES[type][2] && { b: 40 }) }], exit: { type: 'rsiAbove', a: 75 } }; if (/^rsi/.test(type)) s.when[0].a = 45;
+    const s = { ...base, side, when: [{ type, ...(RULES[type][1] && { a: Math.min(RULES[type][1][0], 30) }), ...(RULES[type][2] && { b: 40 }) }], exit: { type: 'rsiAbove', a: 75 } }; if (/^rsi/.test(type)) s.when[0].a = 45;
     const all = run(c, s).trades;
+    assert.ok(all.length, `${type} ${side} never trades here, so this proves nothing`);
     for (const cut of [300, 551, 777]) { const gone = c[cut].t, want = all.filter(t => t.out < gone), now = run(c.slice(0, cut), s).trades; assert.deepEqual(now, want, `${type} ${side} at ${cut}`);
-      const wild = run([...c.slice(0, cut), ...market(900, 99).slice(cut).map(k => ({ ...k, o: k.o * 3, h: k.h * 3, l: k.l * 3, c: k.c * 3 }))], s).trades.filter(t => t.out < gone); assert.deepEqual(wild, want, `${type} ${side} changed by the future`); }
+      const wild = run([...c.slice(0, cut), ...market(900, 99).slice(cut).map(k => ({ ...k, o: k.o * 3, h: k.h * 3, l: k.l * 3, c: k.c * 3, v: k.v * 5, b: k.v * 4, q: k.q * 15 }))], s).trades.filter(t => t.out < gone); assert.deepEqual(wild, want, `${type} ${side} changed by the future`); }
   }
   assert.ok(run(c, base).trades.length > 30);
 });
