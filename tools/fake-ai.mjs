@@ -5,6 +5,10 @@ const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 export const seen = [];   // what the app sent, for the tests
 export function answerTo(system, last) {
   const t = system + '\n' + last;
+  if (/choose which jobs to read first/.test(t)) return '{"picks":[{"n":1,"why":"It asks for what you already do."},{"n":99,"why":"Not real."}]}';
+  if (/list the skills people need/.test(t)) return JSON.stringify({ groups: ['Care', 'People', 'Tools', 'Growth'].map(name => ({ name, skills: [1, 2, 3, 4].map(n => ({ name: `${name} skill ${n}`, why: 'Most adverts ask for it.' })) })) });
+  if (/Find the things this person has to do/.test(t)) return '{"tasks":["Email the clinic by Friday","Book the room"]}';
+  if (/answer questions about one document/.test(t)) return 'You can return it within **30 days** of delivery [1].';
   if (/strict but fair speaking coach/.test(t)) return 'Here you go:\n```json\n{"scores":{"point":7,"reason":6,"example":5,"close":4,"clarity":8,"concision":7,"confidence":6},"tips":["Say your main point in the first sentence.","Finish by repeating your point."]}\n```';
   if (/experienced interviewer/.test(t)) return '{"scores":{"correctness":6,"structure":7,"clarity":8},"missed":["the result"],"tip":"End with what changed because of you.","model_answer":"For example, on a busy shift I noticed two people were waiting for the same thing, so I asked what each needed first and shared the work out. Everyone was seen on time."}';
   if (/write realistic interview questions/.test(t)) return JSON.stringify({ questions: [1, 2, 3, 4, 5].map(n => ({ topic: `Topic ${n}`, question: `Job question ${n}: how would you handle a hard day?`, points: ['stay calm', 'ask for help', 'write it down', 'follow up'] })) });

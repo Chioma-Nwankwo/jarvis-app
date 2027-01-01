@@ -11,6 +11,6 @@ export default function memory({ store, body }) {
   };
   const clear = btn('Delete all memories', async () => { if (await sure('Delete all memories?', 'This cannot be undone.', 'Delete all')) { store.clear('facts'); draw(); } });
   body.append(card(h('form.row', { onsubmit: e => { e.preventDefault(); const t = add.value.trim(); if (!t) return; if (looksLikeKey(t)) return toast('That looks like an AI key, so it was not saved. Add keys in Settings.'); if (!store.put('facts', { text: t, at: Date.now() })) return toast('That could not be saved. This browser may be out of space.'); add.value = ''; draw(); } }, add, h('button.btn.go', { type: 'submit' }, 'Remember')), seek, count, list, clear),
-    card(h('h2', null, 'How it is used'), h('p', null, 'Memories are saved on this device only. When you ask something in Chat, your newest 60 memories and your open to-dos go to your AI service with the question, so it can answer better. Don\'t save passwords or anything very private.')));
+    card(h('h2', null, 'How it is used'), h('p', null, 'Memories are saved on this device, and in your account if you have one. When you ask something in Chat, your newest 60 memories and your open to-dos go to your AI service with the question, so it can answer better. Don\'t save passwords or anything very private.')));
   draw();
 }

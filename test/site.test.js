@@ -4,11 +4,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { SECTIONS } from '../site/js/sections.js';
+import { PLACES } from '../site/js/places.js';
+import { SERVICES } from '../site/js/ai.js';
 const at = p => new URL('../' + p, import.meta.url), read = p => readFileSync(at(p), 'utf8'), files = readdirSync(at('site'), { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => /\.\w+$/.test(f)), code = files.filter(f => /\.(js|css|html|webmanifest)$/.test(f));
 
-test('the page runs only its own scripts and talks only to the three AI services', () => {
+test('the page runs only its own scripts and talks only to the services it lists', () => {
   const head = JSON.parse(read('vercel.json')).headers[0].headers.find(h => h.key === 'Content-Security-Policy').value, meta = read('site/index.html').match(/Security-Policy" content="([^"]+)"/)[1];
-  assert.equal(head, meta + "; frame-ancestors 'none'"); assert.ok(!/unsafe|\*/.test(head)); assert.deepEqual(head.match(/connect-src ([^;]+)/)[1].split(' '), ["'self'", 'https://openrouter.ai', 'https://api.groq.com', 'https://generativelanguage.googleapis.com']);
+  assert.equal(head, meta + "; frame-ancestors 'none'"); assert.ok(!/unsafe|\*/.test(head)); assert.deepEqual(head.match(/connect-src ([^;]+)/)[1].split(' '), ["'self'", ...Object.values(SERVICES).map(s => new URL(s.base).origin), ...Object.values(PLACES).filter(p => p.startsWith('https'))]);
   const html = read('site/index.html'); assert.ok(!/<script(?![^>]*src=)|\son\w+=|style=|<style/.test(html)); assert.ok(![...html.matchAll(/(?:src|href)="([^"]+)"/g)].some(m => /^(https?:)?\/\//.test(m[1])));
 });
 test('text never becomes HTML, and only store.js saves things', () => {
@@ -21,9 +23,9 @@ test('colours live only in theme.css', () => {
 });
 test('the offline copy lists every file the app needs, and they all exist', () => {
   const sw = read('site/sw.js'), list = new Function(sw.match(/const SHELL = [\s\S]*?;\n/)[0] + 'return SHELL')(); for (const f of list) assert.ok(f === './' || existsSync(at('site/' + f)), f);
-  for (const f of files.filter(f => !/^(sw\.js|index\.html|.*LICENSE.*)$/.test(f))) assert.ok(list.includes(f), `${f} is missing from sw.js`);
+  for (const f of files.filter(f => !/^(sw\.js|index\.html|vendor\/.*|.*LICENSE.*)$/.test(f))) assert.ok(list.includes(f), `${f} is missing from sw.js`);
 });
 test('every section has one simple sentence, and unfinished ones say so', () => {
-  assert.equal(SECTIONS.length, 16); for (const s of SECTIONS) { assert.ok(!!s.line !== !!s.soon, s.key); assert.ok((s.line ?? s.soon).length < 100, s.key); } assert.ok(SECTIONS.filter(s => s.soon).every(s => s.soon.startsWith('Will ')));
+  assert.equal(SECTIONS.length, 17); for (const s of SECTIONS) { assert.ok(!!s.line !== !!s.soon, s.key); assert.ok((s.line ?? s.soon).length < 100, s.key); } assert.ok(SECTIONS.filter(s => s.soon).every(s => s.soon.startsWith('Will ')));
 });
 test('nothing private is in the project', () => { assert.match(execFileSync(process.execPath, [new URL('../tools/scan.mjs', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')], { encoding: 'utf8' }), /^Clean/); for (const f of code) assert.ok(!/Chioma/i.test(read('site/' + f)), f); });

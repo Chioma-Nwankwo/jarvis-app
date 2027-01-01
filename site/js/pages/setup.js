@@ -12,7 +12,7 @@ export default function setup({ store, body, go }) {
   const STEPS = [
     () => [h('div.orbbox', null, cloud(() => ({ form: 1 }), { small: true })), h('h1', null, 'Meet Jarvis'), h('p.lead', null, 'Your own AI helper. Ask it questions, practise for job interviews, and let it remember things for you. It\'s free.'),
       isIphone() && !standalone() && h('div.banner.soft', null, h('div', null, h('p', null, h('b', null, 'On an iPhone? Do this first.'), ' The Home Screen app keeps its own data, so add it before you set up.'), homeScreenSteps())),
-      h('div.stack', null, btn('Set up Jarvis', () => to(1), 'go'), importButton(store, () => to(3)), btn('Skip and look around', () => done(false), 'quiet'))],
+      h('div.stack', null, btn('Set up Jarvis', () => to(1), 'go'), btn('I have an account', () => go('settings/account')), importButton(store, () => to(3)), btn('Skip and look around', () => done(false), 'quiet'))],
     () => [h('h1', null, 'About you'), h('p', null, 'So Jarvis can greet you, and only offer what is allowed where you live.'), nameField(store), countryField(store), nav()],
     () => [h('h1', null, 'Your work'), h('p', null, 'So interview questions and advice fit your job.'), fieldField(store), workField(store), nav()],
     () => { const has = ready(store).length, panel = aiPanel(store, added => { if (added) to(4); }); return [h('h1', null, 'Connect an AI'), h('p', null, 'Jarvis uses an AI service to think. You need a free key from one of these.'), keyPromise(), panel.box, nav(has ? 'Next' : 'Skip for now')]; },

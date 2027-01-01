@@ -53,5 +53,5 @@ export async function reply(store, text, { signal, onText }) {
   const mine = { role: 'user', content: text }, history = [...store.list('chat').filter(m => !m.local), mine];
   const r = await askMine(store, { system: systemPrompt(store), messages: recent(history), signal, onText });
   const a = { role: 'assistant', content: r.text + (r.cut ? '\n\n*(The answer was cut short. Say "continue" for the rest.)*' : ''), by: `${modelName(r.model)}, on ${SERVICES[r.service].name}${r.instead ? ' (your model was busy)' : ''}` };
-  store.put('chat', mine); store.put('chat', a); return a;
+  store.put('chat', mine); store.put('chat', a); store.count('chat'); return a;
 }

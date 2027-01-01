@@ -31,7 +31,7 @@ export default function council({ store, body }) {
       if (ctl === me) { ctl = null; ask.disabled = false; stop.hidden = true; rest(out.answer ? 'final answer ready' : 'ready'); }
       if (out.stopped) return live.replaceChildren(h('p.small', null, 'Stopped.'));
       if (out.error) return live.replaceChildren(h('div.msg.problem', null, h('p', null, out.error), h('div.row', null, h('a.btn', { href: '#/settings/ai' }, 'AI settings'))));
-      store.put('councils', out); box.clear(); live.replaceChildren(card(h('h2', null, q), result(out))); drawPast(); live.scrollIntoView({ block: 'start' });
+      store.put('councils', out); store.count('council'); box.clear(); live.replaceChildren(card(h('h2', null, q), result(out))); drawPast(); live.scrollIntoView({ block: 'start' });
     } }, box.area, h('div.row', null, ask, stop, box.talk), box.note)), stage,
     h('ul.cn-heads', { 'aria-label': 'On your council' }, models.map(m => h('li', null, h('b', null, m.name), h('span', null, `Ready, through ${SERVICES[m.service].name}`)))),
     h('p.small', null, 'Each question uses 2 to 4 of your free messages, sometimes more when a model is busy. Your name and memories are not sent, but don\'t type private things: these are free outside services.')), live);

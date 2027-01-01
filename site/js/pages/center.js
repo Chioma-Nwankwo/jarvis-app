@@ -58,7 +58,7 @@ export default function center({ store, body, go }) {
   };
   drawVitals(); face();
   body.append(cloud(() => { const s = activeService(store); return { form: s ? formOf(s) : 1 }; }),
-    h('header.top', null, h('div.mark', null, h('h1', null, 'JARVIS'), h('span', null, 'Command center'), h('a', { href: '#/home' }, 'Panels'), h('a', { href: '#/settings' }, 'Settings')), brain, h('div.clock', null, h('p', null, hm, sec), date)),
+    h('header.top', null, h('div.mark', null, h('h1', null, 'JARVIS'), h('span', null, 'Command center'), h('a', { href: '#/map' }, 'Map'), h('a', { href: '#/home' }, 'Panels'), h('a', { href: '#/settings' }, 'Settings')), brain, h('div.clock', null, h('p', null, hm, sec), date)),
     h('div.col', null, h('section.card', null, title('Your numbers'), vitals), todo.box),
     h('div.mid', null, h('div.who', null, name, step), caption),
     h('div.col', null, !store.setting('tour') && h('div.card', { 'data-tour': '' }, h('p', null, 'New here? See what each part does.'), btn('Take the short tour', () => tour(store))),

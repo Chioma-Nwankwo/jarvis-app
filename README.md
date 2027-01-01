@@ -6,7 +6,7 @@ On a laptop it opens as a command center: your numbers and to-dos on one side, v
 
 Try it: https://jarvis-chioma.vercel.app
 
-You bring your own free AI key. There is no account, no tracking and no server: your details stay in your browser, and your key goes only to the AI service it belongs to.
+You bring your own free AI key. There is no tracking. Your details stay in your browser unless you make an account, and your key goes only to the AI service it belongs to.
 
 ## What works
 
@@ -17,11 +17,27 @@ You bring your own free AI key. There is no account, no tracking and no server: 
 | Council | Ask a hard question. One AI model answers, others check it, and you get one reply. |
 | Speaking | Practise speaking out loud and get a score with tips. |
 | Interviews | Practise real interview questions for your job. |
+| Jobs | Finds jobs in any field, with the date each was posted, and keeps track of the ones you apply for. |
+| Skill Map | The skills your job asks for: the ones you have, and what to learn next. |
+| Skills | Ready-made tasks, such as a cover letter or a plan for the day, and your own. |
+| Documents | Add a PDF, Word or text file and ask questions about it. The file stays on your device. |
+| Research | News, studies and tech talk about a topic, with dates and links. |
+| Trading | Build a trading idea and test it on real past prices with fake money. Never real money, and not advice. |
+| Review | Look back at each practice trade on a chart and say if it was a good one. |
+| Insights | Charts of how you use Jarvis and how your scores change. |
+| Map | Everything in Jarvis, in 3D. |
 | Memory | Things you told Jarvis to remember. You can delete any of them. |
 | Control Room | Shows what is working and what is not. |
-| Settings | Change your name, job, AI model and key, or copy your setup to another device. |
+| Settings | Change your name, job, AI model and key, make an account, or copy your setup to another device. |
 
-Coming later: optional accounts with syncing, jobs in any field, and a place to test trading ideas with fake money.
+## Where the information comes from
+
+| For | From | Key needed |
+|---|---|---|
+| Jobs | [Himalayas](https://himalayas.app/jobs) (remote, worldwide), [Arbeitnow](https://www.arbeitnow.com) (Germany, UK, France, Netherlands, Switzerland), [Arbetsförmedlingen](https://arbetsformedlingen.se) (Sweden) | No |
+| More on-site jobs | [Adzuna](https://developer.adzuna.com), if `ADZUNA_ID` and `ADZUNA_KEY` are set on the server | Free key |
+| Prices | [Binance public market data](https://data-api.binance.vision) | No |
+| Research | [GDELT](https://www.gdeltproject.org), [Crossref](https://www.crossref.org), [Hacker News search](https://hn.algolia.com) | No |
 
 ## AI services
 
@@ -39,17 +55,20 @@ You need Node 22 or newer. There is nothing to install.
 
 ```
 npm start        # the real app, at http://localhost:4173
-npm run fake     # the same app with a pretend AI, at http://localhost:4174 (the key is test-key)
+npm run fake     # the same app with a pretend AI and pretend services, at http://localhost:4174 (the key is test-key)
 npm test         # quick checks
 npm run smoke    # goes through the whole app in a hidden Chrome or Edge at phone and laptop size
 ```
 
-`site/` is the whole website: plain HTML, CSS and JavaScript. Any static host can serve it; `vercel.json` sets the security headers on Vercel.
+`site/` is the whole website: plain HTML, CSS and JavaScript. Any static host can serve it, except for the job search, which is one small function in `api/jobs.js`. `vercel.json` sets the security headers on Vercel. `supabase/schema.sql` is the whole database behind accounts.
 
 ## Your privacy
 
+The app's own [privacy page](https://jarvis-chioma.vercel.app/#/privacy) has the full list.
+
+- An account is optional. It syncs your details, memories, to-dos, scores, saved jobs, skills, topics, trading ideas and reviews through Supabase, in Ireland. AI keys, chats, council answers and documents are never synced. You can delete the account and everything in it from Settings.
 - Your key is stored in this browser only. It is never in the setup file, and "Remove my key" deletes it.
 - In Chat, your name, country, job field, way of working, memories and open to-dos go to your AI service with each question. The Council is not told your name or memories.
 - Talking uses your browser's own speech service, which may send sound to its maker, such as Apple or Google.
 
-Fonts: Fraunces and IBM Plex Sans, under the SIL Open Font License ([site/fonts/LICENSE.txt](site/fonts/LICENSE.txt)).
+Fonts: Fraunces and IBM Plex Sans, under the SIL Open Font License ([site/fonts/LICENSE.txt](site/fonts/LICENSE.txt)). PDF reading: Mozilla's PDF.js 6.5.438, under the Apache License 2.0 ([site/vendor/LICENSE.txt](site/vendor/LICENSE.txt)).

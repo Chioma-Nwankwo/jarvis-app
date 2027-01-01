@@ -17,4 +17,4 @@ test('each council model gets its own shape, and the busy one stands out', () =>
   const f = teamForms(['z-ai', 'google', 'nvidia']); assert.equal(new Set(f).size, 3);
   const p = teamPlan([{ model: 'B', status: 'failed' }, { model: 'A', status: 'running' }], [{ name: 'A', form: 0 }, { name: 'B', form: 1 }, { name: 'C', form: 2 }]); assert.equal(p.form, TEAM); assert.deepEqual(p.heads.map(x => x.on), [1, -.5, 0]);
 });
-test('a section name jumps there, and a question does not', () => { assert.equal(jump('Open the council.'), 'council'); assert.equal(jump('control room'), 'control'); assert.equal(jump('what is a council?'), null); });
+test('a section name jumps there, and a question does not', () => { assert.equal(jump('Open the council.'), 'council'); assert.equal(jump('control room'), 'control'); assert.equal(jump('show the map'), 'map'); assert.equal(jump('what is a council?'), null); });

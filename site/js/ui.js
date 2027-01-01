@@ -9,8 +9,12 @@ export function h(tag, props, ...kids) {
     if (v === undefined || v === null || v === false) continue;
     if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'value') e.value = v; else if (k === 'checked') e.checked = v; else e.setAttribute(k, v === true ? '' : v);
   }
-  e.append(...kids.flat(9).filter(x => x !== null && x !== undefined && x !== false)); return e;
+  return add(e, ...kids);
 }
+const real = kids => kids.flat(9).filter(x => x !== null && x !== undefined && x !== false);
+/** Like append and replaceChildren, but they take lists and skip what isn't there. The browser's own would write "false" on the page. */
+export const add = (e, ...kids) => { e.append(...real(kids)); return e; };
+export const fill = (e, ...kids) => { e.replaceChildren(...real(kids)); return e; };
 export const btn = (label, onclick, kind = '', props = {}) => h('button.btn' + (kind && '.' + kind), { type: 'button', onclick, ...props }, label);
 export const iconBtn = (name, label, onclick, props = {}) => h('button.icon', { type: 'button', 'aria-label': label, title: label, onclick, ...props }, icon(name));
 export const card = (...kids) => h('section.card', null, ...kids);
