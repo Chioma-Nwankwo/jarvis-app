@@ -1,0 +1,23 @@
+/* Sunset. The only place a colour is written: everything else, the orb and charts included, reads these. */
+:root{color-scheme:dark;
+  --bg:#16130F;          /* warm charcoal: the page */
+  --panel:#221C16;       /* panels and cards */
+  --panel-2:#2B241C;     /* raised panels, hover */
+  --border:#3A332A;      /* hairlines and dividers */
+  --accent:#E2603B;      /* terracotta: the main button, the active tab. Text on it is --bg */
+  --accent-2:#F2B33D;    /* saffron: key numbers, highlights, focus rings */
+  --calm:#9DB39A;        /* sage: running, on, done (not money) */
+  --text:#F3EAD9;        /* cream */
+  --text-muted:#B9AE9A;  /* labels and secondary text */
+  --profit:#4FB98A;      /* profit, buy, long */
+  --loss:#E0485F;        /* loss, sell, short, and a service that is down. Small text in it sits on --bg */
+  --display:Fraunces,Georgia,serif;
+  --font:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --code:ui-monospace,Consolas,monospace}
+@font-face{font-family:Fraunces;font-weight:400 600;font-display:swap;src:url(../fonts/fraunces-latin.woff2) format("woff2")}
+@font-face{font-family:Fraunces;font-weight:400 600;font-display:swap;src:url(../fonts/fraunces-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF,U+20A0-20AB,U+20AD-20C4}
+@font-face{font-family:"IBM Plex Sans";font-weight:400 600;font-display:swap;src:url(../fonts/plex-sans-latin.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:400 600;font-display:swap;src:url(../fonts/plex-sans-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF,U+20A0-20AB,U+20AD-20C4}
+*{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+body :focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
+::placeholder{color:var(--text-muted);opacity:1}
