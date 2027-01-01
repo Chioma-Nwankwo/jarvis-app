@@ -44,3 +44,8 @@ test('prices bring the buy and sell volumes, and labels on a picture never overl
   const from = Date.now() - DAY, c = await between('BTC', '15m', from, Date.now(), 200, { fetch: fakeWorld() }); assert.ok(c.length > 90 && c.every(x => x.v > 0 && x.b >= 0 && x.b <= x.v && x.q > 0));
   const l = apart([{ y: 100 }, { y: 101 }, { y: 102 }, { y: 295 }, { y: 299 }]); assert.ok(l.every((s, i) => !i || s.at - l[i - 1].at >= 20.9)); assert.ok(l.at(-1).at <= 300 && l[0].at >= 0);
 });
+test('a price download that fails is asked for again, but not when the service itself says no', async () => {
+  const real = fakeWorld(); let n = 0; const shaky = async (...a) => { if (++n % 2) throw Error('stuck'); return real(...a); }, from = Date.now() - DAY;
+  assert.ok((await between('BTC', '15m', from, Date.now(), 200, { fetch: shaky })).length > 90); assert.equal(n, 2);
+  let busy = 0; await assert.rejects(between('BTC', '15m', from, Date.now(), 200, { fetch: async () => { busy++; return new Response('', { status: 429 }); } }), /busy/); assert.equal(busy, 1);
+});
